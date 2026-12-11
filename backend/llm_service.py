@@ -24,15 +24,15 @@ def _build_httpx_client(url: str) -> httpx.AsyncClient:
     """构建适配 Windows 系统代理与国内模型直连的异步 HTTP 客户端。"""
     host = (urlparse(url).hostname or "").lower()
     if any(host == d.lstrip(".") or host.endswith(d) for d in DIRECT_DOMAINS):
-        return httpx.AsyncClient(timeout=90.0, trust_env=False)
+        return httpx.AsyncClient(timeout=120.0, trust_env=False)
 
     proxies = urllib.request.getproxies()
     proxy_url = proxies.get("https") or proxies.get("http")
     if proxy_url:
         if proxy_url.startswith("https://127.0.0.1:") or proxy_url.startswith("https://localhost:"):
             proxy_url = "http://" + proxy_url[len("https://"):]
-        return httpx.AsyncClient(timeout=90.0, proxy=proxy_url, trust_env=False)
-    return httpx.AsyncClient(timeout=90.0, trust_env=False)
+        return httpx.AsyncClient(timeout=120.0, proxy=proxy_url, trust_env=False)
+    return httpx.AsyncClient(timeout=120.0, trust_env=False)
 
 
 async def chat_completion(
@@ -117,6 +117,21 @@ def extract_json_obj(text: str) -> Dict[str, Any]:
     raise HTTPException(status_code=502, detail="大模型未返回合法的 JSON 结构，请重试")
 
 
+def _clean_plain_resume_text(text: str) -> str:
+    """清理大模型残留的 Markdown 粗体/标题符号，并统一条目符号为 `• `。"""
+    cleaned_lines: List[str] = []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        line = re.sub(r"^#{1,6}\s+", "", line)
+        line = re.sub(r"\*\*(.+?)\*\*", r"\1", line)
+        line = re.sub(r"__(.+?)__", r"\1", line)
+        line = re.sub(r"^[-*]\s+", "• ", line)
+        cleaned_lines.append(line)
+    return "\n".join(cleaned_lines).strip()
+
+
 async def convert_raw_text_to_kb(raw_text: str, existing_docs: List[str]) -> Dict[str, str]:
     """将用户口语或长文本整理为结构化 Markdown，并推荐写入的目标知识库文档。"""
     docs_str = "、".join(existing_docs) if existing_docs else "基本信息.md、教育.md、工作经历.md、技能.md、项目.md、荣誉.md"
@@ -142,3 +157,201 @@ async def convert_raw_text_to_kb(raw_text: str, existing_docs: List[str]) -> Dic
     if not markdown:
         raise HTTPException(status_code=502, detail="大模型生成的 Markdown 内容为空，请重试")
     return {"target_doc": target_doc, "markdown": markdown}
+
+
+async def analyze_jd_images(images: List[str], job_hint: str = "") -> Dict[str, Any]:
+    """调用多模态视觉大模型识别 1~3 张招聘需求图片，提取公司名、候选岗位及核心要求。"""
+    user_content: List[Dict[str, Any]] = []
+    hint_line = f"用户输入的意向岗位提示：「{job_hint}」（若为空或表述模糊，请重点从图片中提取 2~4 个最相关的候选岗位）。"
+    user_content.append(
+        {
+            "type": "text",
+            "text": (
+                "请仔细阅读上传的招聘需求图片，提取公司名、招聘岗位和核心岗位要求。\n"
+                + hint_line
+                + "\n请严格仅输出一个合法 JSON 对象，格式如下：\n"
+                "{\n"
+                '  "company": "识别出的公司名，未出现则为空字符串",\n'
+                '  "is_job_clear": true或false（用户提示明确且与图片匹配时为true，否则false）,\n'
+                '  "recommended_job": "最推荐的投递岗位名称",\n'
+                '  "candidate_jobs": ["候选岗位1", "候选岗位2", "候选岗位3"],\n'
+                '  "requirements": ["具体的技能或经验要求1", "要求2", "要求3", "要求4", "要求5", "要求6"],\n'
+                '  "jd_summary": "一句话概括招聘重点"\n'
+                "}\n"
+                "要求：\n"
+                "1. candidate_jobs 必须包含 2~4 个简洁明确的中文岗位名称。\n"
+                "2. requirements 提取 4~8 条清晰、可核验的技能/项目/学历/工具要求，不要合并成一整段。"
+            ),
+        }
+    )
+    for img in images[:3]:
+        user_content.append({"type": "image_url", "image_url": {"url": img}})
+
+    reply = await chat_completion(
+        messages=[
+            {"role": "system", "content": "你是精准的招聘需求（JD）图像识别专家，只输出严格 JSON。"},
+            {"role": "user", "content": user_content},
+        ],
+        temperature=0.1,
+    )
+    obj = extract_json_obj(reply)
+    cands = [str(x).strip() for x in (obj.get("candidate_jobs") or []) if str(x).strip()]
+    rec = str(obj.get("recommended_job") or (cands[0] if cands else job_hint or "研发工程师")).strip()
+    if rec and rec not in cands:
+        cands.insert(0, rec)
+    if len(cands) < 2:
+        cands = list(dict.fromkeys([rec, "数据分析工程师", "后端开发工程师"]))[:3]
+    reqs = [str(x).strip() for x in (obj.get("requirements") or []) if str(x).strip()]
+    return {
+        "company": str(obj.get("company") or "").strip(),
+        "is_job_clear": bool(obj.get("is_job_clear")) and bool(job_hint.strip()),
+        "recommended_job": rec,
+        "candidate_jobs": cands[:4],
+        "requirements": reqs[:10],
+        "jd_summary": str(obj.get("jd_summary") or "").strip(),
+    }
+
+
+async def match_requirements_with_kb(
+    job_title: str,
+    requirements: List[str],
+    kb_docs: List[Dict[str, str]],
+) -> List[Dict[str, Any]]:
+    """将岗位要求与知识库逐条比对，严禁编造，明确区分已匹配与缺失。"""
+    kb_bundle = "\n\n".join([f"=== {d['name']} ===\n{d['content']}" for d in kb_docs])
+    req_lines = "\n".join([f"{i + 1}. {r}" for i, r in enumerate(requirements)])
+    prompt = (
+        f"投递岗位：{job_title}\n\n"
+        f"【岗位要求清单】\n{req_lines}\n\n"
+        f"【求职者现有知识库】\n{kb_bundle}\n\n"
+        "请逐条核对每项岗位要求在知识库中是否有明确支撑。\n"
+        "严格原则：\n"
+        "1. 只有当知识库中明确出现该技能、工具、项目或经历时，matched 才为 true，且 evidence 必须引用具体文档名和原文依据（如「依据：技能.md『熟练使用 Python』」）。\n"
+        "2. 只要知识库中未提及或证据不足，matched 必须为 false，严禁脑补或推定用户具备该技能！evidence 写一句简短的询问（如「知识库未找到相关记录，你有这项技能或经验吗？」）。\n"
+        "只输出一个合法 JSON 对象：\n"
+        '{"matches": [{"req": "原要求文本", "matched": true, "evidence": "依据或询问"}]}'
+    )
+    reply = await chat_completion(
+        messages=[
+            {"role": "system", "content": "你是严谨求实的简历匹配核查专家，严禁编造事实，只输出合法 JSON。"},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.1,
+    )
+    obj = extract_json_obj(reply)
+    raw_matches = obj.get("matches") or []
+    result: List[Dict[str, Any]] = []
+    for idx, item in enumerate(raw_matches):
+        if not isinstance(item, dict):
+            continue
+        result.append(
+            {
+                "id": idx + 1,
+                "req": str(item.get("req") or (requirements[idx] if idx < len(requirements) else "")).strip(),
+                "matched": bool(item.get("matched")),
+                "evidence": str(item.get("evidence") or "").strip(),
+            }
+        )
+    return result
+
+
+async def convert_gap_reply_to_kb(
+    requirement: str,
+    user_reply: str,
+    existing_docs: List[str],
+) -> Dict[str, str]:
+    """将用户针对缺失项的补充回复转为待写入知识库的 Markdown 预览。"""
+    docs_str = "、".join(existing_docs) if existing_docs else "工作经历.md、技能.md、项目.md、教育.md、荣誉.md"
+    system_prompt = (
+        "求职者正在补充知识库中原本缺失的一项技能或经历。请把用户的真实补充整理为适合写入知识库的规范 Markdown 条目。\n"
+        "严格要求：\n"
+        "1. 严禁编造用户回复中未提及的指标、时长或项目名称。\n"
+        f"2. 从已有文档 [{docs_str}] 中选出最适合追加的目标文档名 target_doc。\n"
+        '3. 只输出合法 JSON：{"target_doc": "技能.md", "markdown": "- 整理后的条目"}'
+    )
+    reply = await chat_completion(
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": f"对应招聘要求：{requirement}\n用户实际经历回复：{user_reply}"},
+        ],
+        temperature=0.2,
+    )
+    obj = extract_json_obj(reply)
+    target_doc = str(obj.get("target_doc") or "技能.md").strip()
+    if not target_doc.endswith(".md"):
+        target_doc += ".md"
+    md = str(obj.get("markdown") or "").strip()
+    if not md:
+        raise HTTPException(status_code=502, detail="生成的 Markdown 内容为空，请重试")
+    return {"target_doc": target_doc, "markdown": md}
+
+
+async def optimize_resume_sections(
+    job_title: str,
+    requirements: List[str],
+    skipped_requirements: List[str],
+    raw_sections: Dict[str, str],
+    kb_docs: List[Dict[str, str]],
+) -> Dict[str, str]:
+    """基于知识库生成针对岗位的 5 大正文板块（不含个人信息），不编造且贴合一页 A4 饱满容量。"""
+    kb_bundle = "\n\n".join([f"=== {d['name']} ===\n{d['content']}" for d in kb_docs])
+    req_str = "\n".join([f"- {r}" for r in requirements]) if requirements else "（未提供具体要求）"
+    skip_str = "\n".join([f"- {r}" for r in skipped_requirements]) if skipped_requirements else "无"
+
+    prompt = (
+        f"目标投递岗位：{job_title}\n\n"
+        f"【招聘核心要求】\n{req_str}\n\n"
+        f"【求职者明确确认“没有”的技能/经验（严禁出现在简历任何位置！）】\n{skip_str}\n\n"
+        f"【求职者全部真实知识库（唯一事实来源）】\n{kb_bundle}\n\n"
+        "请为简历的 5 个正文板块生成针对性优化文案：edu（教育背景）、work（工作经历）、skill（核心技能）、project（项目经历）、honor（荣誉奖项）。\n"
+        "严格规范：\n"
+        "1. 【严禁编造】所有学校、公司、时间、技术栈、项目和量化指标必须 100% 源自上方知识库，严禁杜撰不存在的经历，严禁出现“求职者确认没有”的内容，且绝不在简历正文中提及目标投递公司的名称。\n"
+        "2. 【一页 A4 饱满篇幅】在不编造的前提下，充分展开知识库中的职责背景、技术动作与成果，按与目标岗位相关性排序，使 5 个板块合起来刚好饱满铺满一页 A4（目标总字数约 650~850 字，避免过于简略留下大面积空白，也不要冗长超页）。\n"
+        "3. 【排版格式】每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 标题或 `**` Markdown 符号。\n"
+        '4. 只输出一个合法 JSON 对象：{"edu": "...", "work": "...", "skill": "...", "project": "...", "honor": "..."}'
+    )
+
+    reply = await chat_completion(
+        messages=[
+            {"role": "system", "content": "你是资深简历优化专家，坚守不编造原则，只输出合法 JSON。"},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.3,
+    )
+    obj = extract_json_obj(reply)
+    out: Dict[str, str] = {}
+    for k in ("edu", "work", "skill", "project", "honor"):
+        val = str(obj.get(k) or raw_sections.get(k) or "").strip()
+        out[k] = _clean_plain_resume_text(val)
+    return out
+
+
+async def polish_section_text(
+    section_title: str,
+    text: str,
+    job_title: str = "",
+    mode: str = "polish",
+) -> str:
+    """对单段文本或板块进行一键优化（polish）、精简篇幅（shorten）或充实展开（expand）。"""
+    if mode == "shorten":
+        instruction = "请在不丢失核心事实与量化成果的前提下，将内容精简压缩约 25%~30%，使其更紧凑易读，助力一页 A4 排版不超页。"
+    elif mode == "expand":
+        instruction = "请在不编造任何虚假信息、公司或数据的前提下，更完整清晰地展开表达现有经历的背景、职责与价值，让版面更加专业饱满。"
+    else:
+        instruction = "请将其润色为简洁、专业、有力度的中文简历表达（条目以 `• ` 开头），突出与目标岗位匹配的能力；严禁编造原文本未提及的事实或指标。"
+
+    prompt = (
+        f"板块名称：{section_title}\n"
+        f"目标岗位：{job_title or '通用'}\n"
+        f"要求：{instruction}\n"
+        "不要使用 Markdown 的 `#` 或 `**` 标记，直接输出润色后的纯文本内容，不要附加解释说明。\n\n"
+        f"【原文】\n{text}"
+    )
+    reply = await chat_completion(
+        messages=[
+            {"role": "system", "content": "你是专业的中文简历文字润色助手，严禁编造虚假信息，直接输出改写后的纯文本。"},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.3,
+    )
+    return _clean_plain_resume_text(reply)

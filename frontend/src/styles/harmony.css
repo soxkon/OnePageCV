@@ -436,3 +436,236 @@ body {
   margin-top: 10px;
   line-height: 1.5;
 }
+
+/* 鸿蒙步进指示器 */
+.hm-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 4px 2px;
+}
+
+.hm-step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.hm-step i {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  transition: all 0.25s;
+}
+
+.hm-step span {
+  font-size: 11px;
+  color: var(--hm-text-3);
+  font-weight: 500;
+  text-align: center;
+}
+
+.hm-step.done i, .hm-step.on i {
+  background: var(--hm-blue);
+}
+
+.hm-step.on span {
+  color: var(--hm-blue);
+  font-weight: 700;
+}
+
+/* 候选岗位胶囊 */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+
+.chip {
+  padding: 8px 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--hm-fill);
+  color: var(--hm-text-1);
+  cursor: pointer;
+  transition: all 0.18s;
+  border: 1.5px solid transparent;
+}
+
+.chip.on {
+  background: var(--hm-blue-soft);
+  color: var(--hm-blue);
+  border-color: rgba(10, 89, 247, 0.35);
+  font-weight: 600;
+}
+
+/* 上传区与缩略图 */
+.upload-zone {
+  border: 1.5px dashed rgba(10, 89, 247, 0.32);
+  background: rgba(10, 89, 247, 0.03);
+  border-radius: 18px;
+  padding: 22px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: block;
+}
+
+.upload-zone:hover {
+  background: rgba(10, 89, 247, 0.06);
+  border-color: var(--hm-blue);
+}
+
+.thumbs {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.thumb-item {
+  width: 82px;
+  height: 104px;
+  border-radius: 14px;
+  overflow: hidden;
+  position: relative;
+  background: #E7ECF5;
+  border: 1px solid var(--hm-divider);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thumb-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb-del {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  line-height: 22px;
+}
+
+/* 匹配结果卡片 */
+.match-item {
+  border-radius: 16px;
+  padding: 13px 15px;
+  margin-bottom: 10px;
+  background: var(--hm-green-bg);
+}
+
+.match-item.miss {
+  background: var(--hm-orange-bg);
+}
+
+.match-item.skip {
+  background: var(--hm-fill);
+  opacity: 0.8;
+}
+
+.match-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.badge {
+  font-size: 11px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.badge-ok {
+  background: rgba(46, 161, 33, 0.14);
+  color: var(--hm-green);
+}
+
+.badge-miss {
+  background: rgba(250, 157, 59, 0.2);
+  color: #B85C00;
+}
+
+.badge-skip {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--hm-text-2);
+}
+
+.match-ev {
+  font-size: 12.5px;
+  color: var(--hm-text-2);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+/* 板块优化对比 */
+.diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+@media (max-width: 520px) {
+  .diff-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.diff-box {
+  background: var(--hm-fill);
+  border-radius: 14px;
+  padding: 11px 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-box.ai {
+  background: rgba(10, 89, 247, 0.055);
+  border: 1px solid rgba(10, 89, 247, 0.14);
+}
+
+.diff-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--hm-text-2);
+  margin-bottom: 4px;
+}
+
+.diff-box.ai .diff-tag {
+  color: var(--hm-blue);
+}
+
+.photo-preview-sm {
+  width: 56px;
+  height: 70px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--hm-divider);
+  background: #E7ECF5;
+}
+

@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.routers.auth_router import router as auth_router
 from backend.routers.kb_router import router as kb_router
 from backend.routers.records_router import router as records_router
+from backend.routers.wizard_router import router as wizard_router
 from backend.seed_data import ensure_seed_data
 
 
@@ -27,6 +28,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(kb_router)
 app.include_router(records_router)
+app.include_router(wizard_router)
 
 
 @app.get("/api/health")
