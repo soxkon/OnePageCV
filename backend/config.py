@@ -25,5 +25,5 @@ def get_settings() -> Dict[str, str]:
         "GITHUB_URL": pick("GITHUB_URL", "https://github.com/OnePageCV/OnePageCV"),
         "LLM_BASE_URL": pick("LLM_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
         "LLM_API_KEY": pick("LLM_API_KEY", ""),
-        "LLM_MODEL": pick("LLM_MODEL", "qwen-vl-max"),
+        "LLM_MODEL": pick("LLM_MODEL", "qwen3.8-flash"),
     }
