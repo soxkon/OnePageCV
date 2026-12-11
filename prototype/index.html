@@ -186,14 +186,17 @@ body{
 
 /* 匹配列表 */
 .match-item{border-radius:16px;padding:12px 14px;margin-bottom:10px;background:var(--hm-green-bg)}
+.match-item.related{background:rgba(10,89,247,0.07);border-left:3px solid var(--hm-blue)}
 .match-item.miss{background:var(--hm-orange-bg)}
 .match-item.skip{background:var(--hm-fill);opacity:.78}
 .match-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:13.5px}
 .badge{font-size:11px;padding:2px 9px;border-radius:999px;font-weight:600}
 .badge-ok{background:rgba(46,161,33,0.14);color:var(--hm-green)}
+.badge-related{background:rgba(10,89,247,0.14);color:var(--hm-blue)}
 .badge-miss{background:rgba(250,157,59,0.18);color:#C46B00}
 .badge-skip{background:rgba(0,0,0,0.08);color:var(--hm-text-2)}
 .match-ev{font-size:12px;color:var(--hm-text-2);margin-top:5px}
+.match-question{font-size:12.5px;color:#0A44B8;background:rgba(10,89,247,0.08);border-radius:10px;padding:7px 10px;margin-top:6px;line-height:1.5}
 
 /* 板块优化对比 */
 .diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
@@ -673,6 +676,7 @@ body{
   <div class="hm-sheet">
     <div class="hm-handle"></div>
     <div class="hm-card-title" id="supTitle">补充经验</div>
+    <div id="supContext" class="match-question" style="display:none;margin-bottom:8px"></div>
     <label class="hm-label">说说你的实际经验（口语化即可，不编造）</label>
     <textarea class="hm-textarea" id="supRaw">之前在公司用 PowerBI 做过销售数据看板，大概用了半年，搭过转化漏斗。</textarea>
     <button class="btn btn-ai btn-sm" style="margin-top:10px" onclick="genSupplyMd()">✨ 生成待写入的 Markdown</button>
@@ -790,8 +794,9 @@ const INITIAL_DATA = {
     matches: [
       { id: 1, req: '熟练使用 SQL 进行多表查询与业务指标统计', status: 'ok', ev: '依据：技能.md「掌握 SQL 基础查询与窗口函数」、工作经历.md' },
       { id: 2, req: '熟悉 Python 数据分析（Pandas / NumPy）及自动化脚本', status: 'ok', ev: '依据：技能.md「熟练使用 Python (Pandas/NumPy/Matplotlib)」' },
-      { id: 3, req: '具备 Tableau / PowerBI 可视化看板经验', status: 'miss', ev: '知识库未检索到 BI 看板工具经验，你有这项技能吗？' },
-      { id: 4, req: '熟悉 Hadoop / Hive 等大数据处理工具', status: 'ok', ev: '依据：技能.md「熟悉 Hive HQL 进行数据查询与 ETL 开发」' }
+      { id: 3, req: '熟悉 PostgreSQL / MySQL 关系型数据库设计与查询', status: 'related', ev: '依据：项目.md「企业级产品智能客服与参数精准检索系统」使用 FastAPI 后端', question: '你的「企业级智能客服系统」涉及后端数据检索，项目中实际使用的是 PostgreSQL 还是 MySQL？有做过表结构设计吗？' },
+      { id: 4, req: '具备 Tableau / PowerBI 可视化看板经验', status: 'miss', ev: '知识库未检索到 BI 看板工具经验，你有这项技能吗？' },
+      { id: 5, req: '熟悉 Hadoop / Hive 等大数据处理工具', status: 'ok', ev: '依据：技能.md「熟悉 Hive HQL 进行数据查询与 ETL 开发」' }
     ],
     sections: {
       edu: {
@@ -838,8 +843,9 @@ const INITIAL_DATA = {
       { name: '项目.md', content: '- 校园二手交易平台用户行为分析看板' }
     ],
     matches: [
-      { id: 1, req: '熟练使用 SQL 进行业务数据分析', status: 'ok', ev: '依据：工作经历.md「SQL 报表开发」' },
-      { id: 2, req: '具备 Tableau / PowerBI 可视化看板经验', status: 'miss', ev: '演示知识库未找到对应工具描述' }
+      { id: 1, req: '深度使用 FastAPI 及 PostgreSQL 后端开发', status: 'ok', ev: '依据：项目.md「企业级教学资源检索与 API 服务平台」' },
+      { id: 2, req: '熟悉 MySQL 数据库与 OpenAPI 接口规范', status: 'related', ev: '依据：项目.md「企业级教学资源检索与 API 服务平台」已采用 FastAPI + PostgreSQL', question: '你在教学资源 API 平台或其它后端开发中，是否也使用过 MySQL 或制定过 RESTful/OpenAPI 文档规范？' },
+      { id: 3, req: '具备 Tableau / PowerBI 可视化看板经验', status: 'miss', ev: '演示知识库未找到对应工具描述' }
     ],
     sections: {
       edu: {
@@ -1034,17 +1040,18 @@ function syncJobTitle(val){ cur().info.intent = val.trim() || '数据分析工�
 function renderMatches(){
   const list = cur().matches;
   $('matchList').innerHTML = list.map(m=>{
-    const cls = m.status === 'ok' ? '' : (m.status === 'skip' ? 'skip' : 'miss');
-    const bCls = m.status === 'ok' ? 'badge-ok' : (m.status === 'skip' ? 'badge-skip' : 'badge-miss');
-    const bTxt = m.status === 'ok' ? '已匹配' : (m.status === 'skip' ? '已跳过' : '知识库缺失');
-    const actions = m.status === 'miss'
+    const cls = m.status === 'ok' ? '' : (m.status === 'skip' ? 'skip' : (m.status === 'related' ? 'related' : 'miss'));
+    const bCls = m.status === 'ok' ? 'badge-ok' : (m.status === 'skip' ? 'badge-skip' : (m.status === 'related' ? 'badge-related' : 'badge-miss'));
+    const bTxt = m.status === 'ok' ? '已匹配' : (m.status === 'skip' ? '已跳过' : (m.status === 'related' ? '待确认·关联线索' : '知识库缺失'));
+    const qHtml = (m.status === 'related' && m.question) ? `<div class="match-question">💬 ${esc(m.question)}</div>` : '';
+    const actions = (m.status === 'miss' || m.status === 'related')
       ? `<div class="row" style="margin-top:8px">
-           <button class="btn btn-neutral btn-sm" onclick="skipMatch(${m.id})">没有，跳过</button>
-           <button class="btn btn-primary btn-sm" onclick="openSupply(${m.id})">有，补充写入知识库</button>
+           <button class="btn btn-neutral btn-sm" onclick="skipMatch(${m.id})">没有</button>
+           <button class="btn btn-primary btn-sm" onclick="openSupply(${m.id})">${m.status === 'related' ? '是，结合项目补充' : '有，补充写入知识库'}</button>
          </div>` : '';
     return `<div class="match-item ${cls}">
       <div class="match-hd"><span>${m.req}</span><span class="badge ${bCls}">${bTxt}</span></div>
-      <div class="match-ev">${m.ev}</div>${actions}
+      <div class="match-ev">${m.ev}</div>${qHtml}${actions}
     </div>`;
   }).join('');
 }
@@ -1056,6 +1063,13 @@ function openSupply(id){
   state.supplyMatchId = id;
   const m = cur().matches.find(x=>x.id===id);
   $('supTitle').textContent = '补充经验：' + (m ? m.req : '');
+  const ctxEl = $('supContext');
+  if(m && m.question){
+    ctxEl.style.display = 'block';
+    ctxEl.textContent = '💡 AI 线索追问：' + m.question;
+  } else {
+    ctxEl.style.display = 'none';
+  }
   $('supPreviewBox').style.display = 'none';
   openModal('m-supply');
 }

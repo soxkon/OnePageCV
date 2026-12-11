@@ -154,21 +154,49 @@
           v-for="item in wizardState.matches"
           :key="item.id"
           class="match-item"
-          :class="{ miss: !item.matched && item.decision !== 'skip', skip: item.decision === 'skip' }"
+          :class="{
+            related: !item.matched && item.decision !== 'skip' && item.status === 'related',
+            miss: !item.matched && item.decision !== 'skip' && item.status !== 'related',
+            skip: item.decision === 'skip',
+          }"
         >
           <div class="match-hd">
             <span>{{ item.req }}</span>
             <span
               class="badge"
-              :class="item.matched ? 'badge-ok' : (item.decision === 'skip' ? 'badge-skip' : 'badge-miss')"
+              :class="
+                item.matched
+                  ? 'badge-ok'
+                  : item.decision === 'skip'
+                    ? 'badge-skip'
+                    : item.status === 'related'
+                      ? 'badge-related'
+                      : 'badge-miss'
+              "
             >
-              {{ item.matched ? '已匹配' : (item.decision === 'skip' ? '已跳过' : '缺失') }}
+              {{
+                item.matched
+                  ? '已匹配'
+                  : item.decision === 'skip'
+                    ? '已跳过'
+                    : item.status === 'related'
+                      ? '待确认·关联线索'
+                      : '缺失'
+              }}
             </span>
           </div>
           <div class="match-ev">{{ item.evidence }}</div>
+          <div
+            v-if="!item.matched && item.decision !== 'skip' && item.question"
+            class="match-question"
+          >
+            💬 {{ item.question }}
+          </div>
           <div v-if="!item.matched && item.decision !== 'skip'" class="row" style="margin-top: 8px">
             <button class="btn btn-neutral btn-sm" @click="markSkip(item)">没有</button>
-            <button class="btn btn-primary btn-sm" @click="openGapModal(item)">有，补充经验</button>
+            <button class="btn btn-primary btn-sm" @click="openGapModal(item)">
+              {{ item.status === 'related' ? '是，结合项目补充' : '有，补充经验' }}
+            </button>
           </div>
         </div>
 
@@ -292,6 +320,10 @@
       <div class="hm-sheet">
         <div class="hm-handle"></div>
         <div class="hm-card-title">补充经验：{{ gapModal.req }}</div>
+        <div v-if="gapModal.question || gapModal.evidence" class="match-question" style="margin-top: 8px">
+          <div v-if="gapModal.evidence" style="font-size: 12px; opacity: 0.85">{{ gapModal.evidence }}</div>
+          <div v-if="gapModal.question" style="margin-top: 4px; font-weight: 600">💬 {{ gapModal.question }}</div>
+        </div>
         <label class="hm-label">请用口语描述你的真实相关经历（严禁编造）</label>
         <textarea
           v-model="gapModal.userReply"
@@ -396,6 +428,8 @@ const gapModal = reactive({
   open: false,
   item: null,
   req: '',
+  evidence: '',
+  question: '',
   userReply: '',
   converting: false,
   writing: false,
@@ -571,6 +605,8 @@ function markSkip(item) {
 async function openGapModal(item) {
   gapModal.item = item
   gapModal.req = item.req
+  gapModal.evidence = item.evidence || ''
+  gapModal.question = item.question || ''
   gapModal.userReply = ''
   gapModal.markdown = ''
   gapModal.error = ''
@@ -600,6 +636,7 @@ async function runGapConvert() {
       body: JSON.stringify({
         requirement: gapModal.req,
         user_reply: gapModal.userReply,
+        context: [gapModal.evidence, gapModal.question].filter(Boolean).join('；'),
       }),
     })
     if (kbDocNames.value.includes(res.target_doc)) {
@@ -657,7 +694,7 @@ async function runOptimize() {
   busy.value = true
   try {
     const skipped = wizardState.matches
-      .filter((m) => !m.matched)
+      .filter((m) => m.decision === 'skip')
       .map((m) => m.req)
 
     const res = await apiFetch('/api/wizard/optimize', {

@@ -127,6 +127,7 @@ class MatchReq(BaseModel):
 class GapToKbReq(BaseModel):
     requirement: str
     user_reply: str
+    context: str = ""
 
 
 class OptimizeReq(BaseModel):
@@ -210,7 +211,13 @@ async def gap_to_kb(req: GapToKbReq, role: str = Depends(get_current_role)) -> D
         raise HTTPException(status_code=400, detail="请输入你的实际经历描述")
     kb_docs = _read_kb_docs(role)
     existing = [d["name"] for d in kb_docs]
-    return await convert_gap_reply_to_kb(req.requirement, reply_text, existing)
+    return await convert_gap_reply_to_kb(
+        req.requirement,
+        reply_text,
+        existing,
+        context=(req.context or "").strip(),
+        kb_docs=kb_docs,
+    )
 
 
 @router.post("/optimize")

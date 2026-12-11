@@ -227,23 +227,24 @@ async def match_requirements_with_kb(
     requirements: List[str],
     kb_docs: List[Dict[str, str]],
 ) -> List[Dict[str, Any]]:
-    """将岗位要求与知识库逐条比对，严禁编造，明确区分已匹配与缺失。"""
+    """将岗位要求与知识库逐条比对，输出三态（matched / related / missing），严禁编造。"""
     kb_bundle = "\n\n".join([f"=== {d['name']} ===\n{d['content']}" for d in kb_docs])
     req_lines = "\n".join([f"{i + 1}. {r}" for i, r in enumerate(requirements)])
     prompt = (
         f"投递岗位：{job_title}\n\n"
         f"【岗位要求清单】\n{req_lines}\n\n"
         f"【求职者现有知识库】\n{kb_bundle}\n\n"
-        "请逐条核对每项岗位要求在知识库中是否有明确支撑。\n"
-        "严格原则：\n"
-        "1. 只有当知识库中明确出现该技能、工具、项目或经历时，matched 才为 true，且 evidence 必须引用具体文档名和原文依据（如「依据：技能.md『熟练使用 Python』」）。\n"
-        "2. 只要知识库中未提及或证据不足，matched 必须为 false，严禁脑补或推定用户具备该技能！evidence 写一句简短的询问（如「知识库未找到相关记录，你有这项技能或经验吗？」）。\n"
+        "请逐条核对每项岗位要求在知识库中的支撑情况，严格划分为三种状态 status：\n"
+        '1. "matched"（已明确匹配）：知识库中明确出现该技能、工具、学历或经历。evidence 引用具体文档名与原文依据（如「依据：技能.md『熟练使用 FastAPI』」），question 为空字符串 ""。\n'
+        '2. "related"（待确认·有关联线索）：知识库未直接写出该要求关键词，但存在高度相关的项目、技术栈或同类经验（例如：要求 MySQL/数据库调优而知识库有后端服务或 PostgreSQL 项目；要求 RESTful/OpenAPI 接口规范而知识库有 FastAPI 后端项目；要求微服务/并发而知识库有 Docker 后端服务）。'
+        "严禁替用户脑补成已匹配！必须标记为 related，evidence 引用已有相关项目或技能原文，question 结合该已有项目名称发起一句具体的追问，引导用户补充细节（如「你的『企业级教学资源检索与 API 服务平台』使用了 FastAPI 后端，开发时是否也用过 MySQL 或制定过 OpenAPI 规范？」）。\n"
+        '3. "missing"（完全缺失）：知识库中无任何相关线索。evidence 写明「知识库未检索到相关记录」，question 写一句简短询问（如「你有这项技能或相关经验吗？」）。\n'
         "只输出一个合法 JSON 对象：\n"
-        '{"matches": [{"req": "原要求文本", "matched": true, "evidence": "依据或询问"}]}'
+        '{"matches": [{"req": "原要求文本", "status": "matched", "evidence": "依据原文", "question": ""}]}'
     )
     reply = await chat_completion(
         messages=[
-            {"role": "system", "content": "你是严谨求实的简历匹配核查专家，严禁编造事实，只输出合法 JSON。"},
+            {"role": "system", "content": "你是严谨求实的简历匹配核查专家，善于发现已有项目线索并精准追问，严禁编造事实，只输出合法 JSON。"},
             {"role": "user", "content": prompt},
         ],
         temperature=0.1,
@@ -254,12 +255,23 @@ async def match_requirements_with_kb(
     for idx, item in enumerate(raw_matches):
         if not isinstance(item, dict):
             continue
+        status = str(item.get("status") or "").strip().lower()
+        if status not in ("matched", "related", "missing"):
+            status = "matched" if item.get("matched") else "missing"
+        evidence = str(item.get("evidence") or "").strip()
+        question = str(item.get("question") or "").strip()
+        if status == "matched":
+            question = ""
+        elif not question:
+            question = "你有这项技能或相关项目经验吗？"
         result.append(
             {
                 "id": idx + 1,
                 "req": str(item.get("req") or (requirements[idx] if idx < len(requirements) else "")).strip(),
-                "matched": bool(item.get("matched")),
-                "evidence": str(item.get("evidence") or "").strip(),
+                "status": status,
+                "matched": status == "matched",
+                "evidence": evidence,
+                "question": question,
             }
         )
     return result
@@ -269,20 +281,31 @@ async def convert_gap_reply_to_kb(
     requirement: str,
     user_reply: str,
     existing_docs: List[str],
+    context: str = "",
+    kb_docs: List[Dict[str, str]] | None = None,
 ) -> Dict[str, str]:
-    """将用户针对缺失项的补充回复转为待写入知识库的 Markdown 预览。"""
+    """将用户针对缺失/待确认项的补充回复转为待写入知识库的 Markdown 预览，避免多处重复。"""
     docs_str = "、".join(existing_docs) if existing_docs else "工作经历.md、技能.md、项目.md、教育.md"
+    kb_preview = ""
+    if kb_docs:
+        parts = [f"=== {d['name']} ===\n{d['content'][:600]}" for d in kb_docs if "基本" not in d["name"]]
+        kb_preview = "\n\n【当前知识库摘要（仅供挂靠归类参考，勿重复已有内容）】\n" + "\n\n".join(parts)
+    ctx_line = f"\n关联线索与追问背景：{context}" if context else ""
     system_prompt = (
-        "求职者正在补充知识库中原本缺失的一项技能或经历。请把用户的真实补充整理为适合写入知识库的规范 Markdown 条目。\n"
+        "求职者正在补充知识库中缺失或待确认的技能/项目细节。请把用户的真实补充整理为适合写入知识库的规范 Markdown 条目。\n"
         "严格要求：\n"
-        "1. 严禁编造用户回复中未提及的指标、时长或项目名称。\n"
-        f"2. 从已有文档 [{docs_str}] 中选出最适合追加的目标文档名 target_doc。\n"
-        '3. 只输出合法 JSON：{"target_doc": "技能.md", "markdown": "- 整理后的条目"}'
+        "1. 严禁编造用户回复中未提及的指标、时长、技术或项目名称。\n"
+        f"2. 从已有文档 [{docs_str}] 中选出最唯一合适的一个目标文档名 target_doc（不要把同一件事在技能和项目里写两遍）。\n"
+        "3. 如果用户补充的是某个已有项目的技术细节，请在条目中简要标注所属项目名称（如 `- 【企业级智能客服系统补充】数据库采用 PostgreSQL ...`）并优先推荐写入 `项目.md`；若是通用技能栈则推荐 `技能.md`。\n"
+        '4. 只输出合法 JSON：{"target_doc": "技能.md", "markdown": "- 整理后的条目"}'
     )
     reply = await chat_completion(
         messages=[
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"对应招聘要求：{requirement}\n用户实际经历回复：{user_reply}"},
+            {
+                "role": "user",
+                "content": f"对应招聘要求：{requirement}{ctx_line}\n用户实际经历回复：{user_reply}{kb_preview}",
+            },
         ],
         temperature=0.2,
     )

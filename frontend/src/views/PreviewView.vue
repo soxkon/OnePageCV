@@ -502,7 +502,7 @@ async function adjustLength(mode) {
     for (const sec of bodySectionConfigs) {
       sections[sec.key] = getActiveSectionText(sec.key)
     }
-    const skipped = (wizardState.matches || []).filter((m) => !m.matched).map((m) => m.req)
+    const skipped = (wizardState.matches || []).filter((m) => m.decision === 'skip').map((m) => m.req)
     const res = await apiFetch('/api/wizard/adjust-length', {
       method: 'POST',
       body: JSON.stringify({
