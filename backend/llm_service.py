@@ -355,3 +355,55 @@ async def polish_section_text(
         temperature=0.3,
     )
     return _clean_plain_resume_text(reply)
+
+
+async def adjust_resume_length(
+    job_title: str,
+    mode: str,
+    current_percentage: int,
+    sections: Dict[str, str],
+    skipped_requirements: List[str],
+    kb_docs: List[Dict[str, str]],
+) -> Dict[str, str]:
+    """根据版面占用率对 5 大板块进行整页级精简（shorten）或基于知识库充实（expand）。"""
+    kb_bundle = "\n\n".join([f"=== {d['name']} ===\n{d['content']}" for d in kb_docs])
+    skip_str = "\n".join([f"- {r}" for r in skipped_requirements]) if skipped_requirements else "无"
+    cur_json = json.dumps(sections, ensure_ascii=False, indent=2)
+
+    if mode == "shorten":
+        target_hint = (
+            f"当前简历内容已占一页 A4 约 {current_percentage}%（已超出一页容量）。"
+            "请在不丢失核心项目、技术栈、时间线与关键量化指标的前提下，整体精简工作经历、核心技能、项目经历中的冗余修饰语，合并重复表达，"
+            "使总字数缩减约 25%~35%，恰好紧凑排进一页 A4（目标 93%~97% 饱满度）。"
+        )
+    else:
+        target_hint = (
+            f"当前简历内容仅占一页 A4 约 {current_percentage}%（底部留白明显）。"
+            "请严格从【求职者全部真实知识库】中提取尚未充分展开的真实课程、项目细节、技术方法或职责成果，补充进对应板块，"
+            "使总字数达到约 720~850 字，从而饱满铺满一页 A4（目标 94%~98%）。严禁编造任何知识库中不存在的经历、公司或指标！"
+        )
+
+    prompt = (
+        f"目标岗位：{job_title or '数据分析工程师'}\n"
+        f"调控任务：{target_hint}\n\n"
+        f"【求职者明确确认“没有”的技能/经验（严禁出现在简历任何位置！）】\n{skip_str}\n\n"
+        f"【求职者全部真实知识库（唯一事实来源）】\n{kb_bundle}\n\n"
+        f"【当前 5 大板块文本】\n{cur_json}\n\n"
+        "严格要求：\n"
+        "1. 绝不编造虚假数据或经历，绝不在正文中出现目标投递公司名。\n"
+        "2. 每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 或 `**` 等 Markdown 符号。\n"
+        '3. 只输出一个合法 JSON 对象：{"edu": "...", "work": "...", "skill": "...", "project": "...", "honor": "..."}'
+    )
+    reply = await chat_completion(
+        messages=[
+            {"role": "system", "content": "你是严谨的一页简历排版与篇幅控制专家，严禁编造事实，只输出合法 JSON。"},
+            {"role": "user", "content": prompt},
+        ],
+        temperature=0.25,
+    )
+    obj = extract_json_obj(reply)
+    out: Dict[str, str] = {}
+    for k in ("edu", "work", "skill", "project", "honor"):
+        val = str(obj.get(k) or sections.get(k) or "").strip()
+        out[k] = _clean_plain_resume_text(val)
+    return out

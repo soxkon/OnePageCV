@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from backend.auth import get_current_role
 from backend.config import DATA_DIR
 from backend.llm_service import (
+    adjust_resume_length,
     analyze_jd_images,
     convert_gap_reply_to_kb,
     match_requirements_with_kb,
@@ -141,6 +142,14 @@ class PhotoReq(BaseModel):
     data_url: str
 
 
+class AdjustLengthReq(BaseModel):
+    job_title: str = ""
+    mode: str = "shorten"
+    current_percentage: int = 100
+    sections: Dict[str, str]
+    skipped_requirements: List[str] = []
+
+
 @router.get("/baseline")
 def get_baseline(role: str = Depends(get_current_role)) -> Dict[str, Any]:
     """读取当前角色未经 AI 改写的个人信息、证件照及 5 大原始板块内容。"""
@@ -244,3 +253,19 @@ async def polish_text(req: PolishReq, role: str = Depends(get_current_role)) -> 
     mode = req.mode if req.mode in ("polish", "shorten", "expand") else "polish"
     result = await polish_section_text(req.section_title, text, req.job_title, mode)
     return {"text": result}
+
+
+@router.post("/adjust-length")
+async def adjust_length(req: AdjustLengthReq, role: str = Depends(get_current_role)) -> Dict[str, Any]:
+    """整页级双向篇幅调控：超页精简（shorten）或基于知识库充实排满（expand）。"""
+    mode = "expand" if req.mode == "expand" else "shorten"
+    kb_docs = _read_kb_docs(role)
+    updated = await adjust_resume_length(
+        job_title=req.job_title,
+        mode=mode,
+        current_percentage=req.current_percentage,
+        sections=req.sections,
+        skipped_requirements=req.skipped_requirements,
+        kb_docs=kb_docs,
+    )
+    return {"sections": updated}

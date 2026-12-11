@@ -370,6 +370,7 @@ import { apiFetch } from '../api/http'
 import { authState, showToast } from '../stores/auth'
 import {
   compressImageFile,
+  ensureResumeCode,
   getActiveSectionText,
   loadWizardProgress,
   resetWizardProgress,
@@ -487,6 +488,7 @@ async function runAnalyze() {
       : (res.recommended_job || wizardState.candidateJobs[0] || '')
     wizardState.requirements = res.requirements || []
     wizardState.jdSummary = res.jd_summary || ''
+    ensureResumeCode(true)
     wizardState.step = 2
     showToast('已识别招聘需求与候选岗位')
   } catch (err) {

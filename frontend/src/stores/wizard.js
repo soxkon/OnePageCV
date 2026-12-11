@@ -89,6 +89,19 @@ export function resetWizardProgress() {
   localStorage.removeItem(storageKey(role))
 }
 
+export function ensureResumeCode(forceNew = false) {
+  if (!forceNew && wizardState.resumeCode && /^[2-9A-HJ-NP-Z]{4}$/.test(wizardState.resumeCode)) {
+    return wizardState.resumeCode
+  }
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+  let code = ''
+  for (let i = 0; i < 4; i++) {
+    code += alphabet[Math.floor(Math.random() * alphabet.length)]
+  }
+  wizardState.resumeCode = code
+  return code
+}
+
 export function getActiveSectionText(secKey) {
   const sec = wizardState.sections[secKey]
   if (!sec) return ''
