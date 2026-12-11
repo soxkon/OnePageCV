@@ -2,11 +2,27 @@
   <section class="hm-page">
     <div class="page-wide">
       <!-- 投递信息（仅系统内可见，不印在简历纸面上） -->
-      <div v-if="wizardState.company || wizardState.salary" class="pv-meta no-print">
-        <span v-if="wizardState.company">🏢 {{ wizardState.company }}</span>
-        <span>{{ wizardState.selectedJob || '数据分析工程师' }}</span>
-        <span v-if="wizardState.salary">💰 {{ wizardState.salary }}</span>
-        <span class="hm-muted">（仅系统内可见）</span>
+      <div class="pv-meta no-print">
+        <label class="pv-meta-field">
+          <span>🏢 投递公司</span>
+          <input
+            v-model="wizardState.company"
+            class="pv-meta-input"
+            placeholder="填写后作 PDF 文件名"
+          />
+        </label>
+        <label class="pv-meta-field">
+          <span>💰 薪资</span>
+          <input
+            v-model="wizardState.salary"
+            class="pv-meta-input"
+            style="width: 115px"
+            placeholder="可留空"
+          />
+        </label>
+        <span class="pv-meta-export">
+          📄 导出文件名：<b>{{ exportFileTitle }}.pdf</b>（不印在简历上）
+        </span>
       </div>
       <!-- 排版饱满度与双向调控状态条 -->
       <div class="pv-status" :class="layoutStatus.cls">
@@ -43,8 +59,11 @@
         <div class="row pv-actions">
           <button class="btn btn-neutral btn-sm" @click="reloadFromKb">同步知识库</button>
           <button class="btn btn-neutral btn-sm" @click="router.push('/')">返回向导</button>
+          <button class="btn btn-neutral btn-sm" :disabled="exporting" @click="printPdf">
+            🖨️ 打印
+          </button>
           <button class="btn btn-primary btn-sm" :disabled="exporting" @click="exportPdf">
-            {{ exporting ? '保存中...' : '导出 PDF' }}
+            {{ exporting ? '生成 1 页 PDF...' : '导出 PDF' }}
           </button>
         </div>
       </div>
@@ -56,7 +75,7 @@
           :style="{
             transform: `scale(${paperScale})`,
             width: '794px',
-            height: `${1123 * paperScale}px`,
+            height: `${1122 * paperScale}px`,
           }"
         >
           <div
@@ -224,9 +243,11 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
 import QRCode from 'qrcode'
+import { domToJpeg } from 'modern-screenshot'
+import { jsPDF } from 'jspdf'
 import { apiFetch } from '../api/http'
 import { authState, showToast } from '../stores/auth'
 import {
@@ -251,11 +272,12 @@ const paperRef = ref(null)
 const bodyElMap = {}
 
 const paperScale = ref(1)
-const stageHeight = ref('1151px')
+const stageHeight = ref('1150px')
 const inlineEdit = ref(false)
 const adjusting = ref(false)
 const exporting = ref(false)
 const qrDataUrl = ref('')
+const initialDocTitle = document.title
 
 const layoutStatus = reactive({
   cls: 'ok',
@@ -283,6 +305,18 @@ const editModal = reactive({
 
 const githubHref = computed(() => authState.githubUrl || 'https://github.com/soxkon/OnePageCV')
 const githubLabel = computed(() => githubHref.value.replace(/^https?:\/\//, ''))
+
+const exportFileTitle = computed(() => {
+  const company = (wizardState.company || '').trim()
+  const name = (wizardState.personalInfo.name || '').trim() || '简历'
+  const job = (wizardState.selectedJob || '').trim() || '数据分析工程师'
+  const raw = company && company !== '未填写公司' ? company : `${name}_${job}`
+  return raw.replace(/[\\/:*?"<>|]/g, '_').trim() || '简历'
+})
+
+watchEffect(() => {
+  document.title = exportFileTitle.value
+})
 
 const qrTargetUrl = computed(() => {
   const base = (authState.siteUrl || window.location.origin).replace(/\/$/, '')
@@ -324,7 +358,7 @@ function fitPaper() {
   const availW = Math.max(260, stage.clientWidth - 28)
   const scale = Math.min(1, availW / 794)
   paperScale.value = scale
-  stageHeight.value = `${Math.round(1123 * scale + 28)}px`
+  stageHeight.value = `${Math.round(1122 * scale + 28)}px`
 }
 
 function applyLayoutVars(paper, cfg) {
@@ -358,18 +392,18 @@ function autoLayoutPaper() {
   const STD = { fs: 13.8, lh: 1.66, mt: 13, py: 7 }
   const MAX = { fs: 14.6, lh: 1.84, mt: 22, py: 10.5 }
   const MIN = { fs: 12.6, lh: 1.48, mt: 8, py: 5 }
-  const MAX_CONTENT_Y = 1072
+  const MAX_CONTENT_Y = 1068
 
   applyLayoutVars(paper, STD)
   let bottom = measurePaperBottom()
 
-  if (bottom < 1054) {
+  if (bottom < 1050) {
     let chosen = STD
     for (let i = 1; i <= 14; i++) {
       const cfg = lerpCfg(STD, MAX, i / 14)
       applyLayoutVars(paper, cfg)
       const b = measurePaperBottom()
-      if (b <= 1068) chosen = cfg
+      if (b <= 1064) chosen = cfg
       else break
     }
     applyLayoutVars(paper, chosen)
@@ -529,6 +563,11 @@ async function adjustLength(mode, { isAuto = false } = {}) {
     syncBodyDomFromState()
     await nextTick()
     autoLayoutPaper()
+    if (!isAuto && mode === 'shorten' && layoutStatus.cls === 'over') {
+      layoutStatus.text = '✨ 内容较多，AI 正在进行第 2 轮深度精简...'
+      await adjustLength('shorten', { isAuto: true })
+      return
+    }
     showToast(
       mode === 'shorten'
         ? (isAuto ? '✨ 已自动精简并适配为一页饱满排版' : '✨ AI 已精简篇幅至一页内')
@@ -556,48 +595,143 @@ async function autoFitIfNeeded() {
   }
 }
 
-async function exportPdf() {
-  const name = wizardState.personalInfo.name || '简历'
-  const job = wizardState.selectedJob || '数据分析工程师'
-  const company = (wizardState.company || '').trim()
-  const fileTitle = company ? `${name}_${job}_${company}` : `${name}_${job}`
-
-  exporting.value = true
-  const oldTitle = document.title
-  const restoreTitle = () => {
-    document.title = oldTitle
+async function ensureFitsOnePageForExport() {
+  const paper = paperRef.value
+  if (!paper) return
+  autoLayoutPaper()
+  if (measurePaperBottom() > 1180) {
+    await adjustLength('shorten', { isAuto: true })
   }
-  try {
-    if (authState.role === 'owner') {
-      const code = ensureResumeCode(false)
-      const sectionsSnapshot = {}
-      for (const sec of bodySectionConfigs) {
-        sectionsSnapshot[sec.key] = getActiveSectionText(sec.key)
-      }
-      await apiFetch('/api/records', {
-        method: 'POST',
-        body: JSON.stringify({
-          code,
-          company,
-          salary: (wizardState.salary || '').trim(),
-          job_title: job,
-          personal_info: wizardState.personalInfo,
-          photo: wizardState.photo || '',
-          sections: sectionsSnapshot,
-        }),
-      })
-      showToast(`已记录投递编号 No.${code}，即将导出：${fileTitle}.pdf`)
-    } else {
-      showToast(`即将导出：${fileTitle}.pdf`)
+  let bottom = measurePaperBottom()
+  if (bottom <= 1068) return
+
+  const MIN = { fs: 12.6, lh: 1.48, mt: 8, py: 5 }
+  const EXPORT_MIN = { fs: 10.2, lh: 1.26, mt: 4, py: 2 }
+  let chosen = EXPORT_MIN
+  for (let i = 1; i <= 18; i++) {
+    const cfg = lerpCfg(MIN, EXPORT_MIN, i / 18)
+    applyLayoutVars(paper, cfg)
+    const b = measurePaperBottom()
+    if (b <= 1068) {
+      chosen = cfg
+      break
     }
+  }
+  applyLayoutVars(paper, chosen)
+  bottom = measurePaperBottom()
+  const pct = Math.min(100, Math.round((bottom / 1068) * 100))
+  layoutStatus.pct = pct
+  if (bottom <= 1068) {
+    layoutStatus.cls = 'ok'
+    layoutStatus.text = `✅ 已紧凑适配为一页 A4（版面填充 ${pct}%）`
+  }
+}
+
+async function persistRecordIfOwner() {
+  if (authState.role !== 'owner') return ''
+  const code = ensureResumeCode(false)
+  const job = (wizardState.selectedJob || '').trim() || '数据分析工程师'
+  const company = (wizardState.company || '').trim()
+  const sectionsSnapshot = {}
+  for (const sec of bodySectionConfigs) {
+    sectionsSnapshot[sec.key] = getActiveSectionText(sec.key)
+  }
+  await apiFetch('/api/records', {
+    method: 'POST',
+    body: JSON.stringify({
+      code,
+      company,
+      salary: (wizardState.salary || '').trim(),
+      job_title: job,
+      personal_info: wizardState.personalInfo,
+      photo: wizardState.photo || '',
+      sections: sectionsSnapshot,
+    }),
+  })
+  return code
+}
+
+async function exportPdf() {
+  const fileTitle = exportFileTitle.value
+  exporting.value = true
+  try {
+    await ensureFitsOnePageForExport()
+    const code = await persistRecordIfOwner()
+    await nextTick()
+    const paper = paperRef.value
+    if (!paper) throw new Error('未找到简历画布')
+
+    const imgData = await domToJpeg(paper, {
+      width: 794,
+      height: 1122,
+      scale: 3,
+      quality: 0.95,
+      backgroundColor: '#FFFFFF',
+      style: {
+        boxShadow: 'none',
+        transform: 'none',
+        margin: '0',
+      },
+      filter: (node) => !(node instanceof HTMLElement && node.classList.contains('r-edit-pill')),
+    })
+
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+      compress: true,
+    })
+    pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST')
+
+    const px2mmX = 210 / 794
+    const px2mmY = 297 / 1122
+    const qrEl = paper.querySelector('.r-qr')
+    if (qrEl && qrTargetUrl.value) {
+      pdf.link(
+        qrEl.offsetLeft * px2mmX,
+        qrEl.offsetTop * px2mmY,
+        qrEl.offsetWidth * px2mmX,
+        qrEl.offsetHeight * px2mmY,
+        { url: qrTargetUrl.value }
+      )
+    }
+    const footLink = paper.querySelector('.r-foot a')
+    const footEl = paper.querySelector('.r-foot')
+    if (footLink && footEl && githubHref.value) {
+      pdf.link(
+        (footEl.offsetLeft + footLink.offsetLeft) * px2mmX,
+        footEl.offsetTop * px2mmY,
+        footLink.offsetWidth * px2mmX,
+        footEl.offsetHeight * px2mmY,
+        { url: githubHref.value }
+      )
+    }
+
+    pdf.save(`${fileTitle}.pdf`)
+    if (code) {
+      showToast(`已保存 No.${code} 并导出 1 页 PDF：${fileTitle}.pdf`)
+    } else {
+      showToast(`已导出 1 页 PDF：${fileTitle}.pdf`)
+    }
+  } catch (err) {
+    showToast(err.message || '导出 PDF 失败')
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function printPdf() {
+  const fileTitle = exportFileTitle.value
+  exporting.value = true
+  try {
+    await ensureFitsOnePageForExport()
+    const code = await persistRecordIfOwner()
     document.title = fileTitle
-    window.addEventListener('afterprint', restoreTitle, { once: true })
-    setTimeout(restoreTitle, 4000)
+    showToast(code ? `已记录 No.${code}，即将打印：${fileTitle}.pdf` : `即将打印：${fileTitle}.pdf`)
     await nextTick()
     window.print()
   } catch (err) {
-    document.title = oldTitle
-    showToast(err.message || '导出保存失败')
+    showToast(err.message || '打印准备失败')
   } finally {
     exporting.value = false
   }
@@ -616,8 +750,8 @@ async function ensureBaselineIfEmpty(forceSync = false) {
     if (forceSync || !wizardState.personalInfo.name || personChanged || (serverInfo.name && serverInfo.name === wizardState.personalInfo.name)) {
       wizardState.personalInfo = { ...wizardState.personalInfo, ...serverInfo }
     }
-    if ((forceSync || !wizardState.photo || personChanged) && data.photo !== undefined) {
-      wizardState.photo = data.photo || ''
+    if (data.photo) {
+      wizardState.photo = data.photo
     }
     for (const sec of bodySectionConfigs) {
       const raw = (data.raw_sections && data.raw_sections[sec.key]) || ''
@@ -656,5 +790,6 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', fitPaper)
+  document.title = initialDocTitle
 })
 </script>

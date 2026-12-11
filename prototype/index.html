@@ -521,7 +521,11 @@ body{
   <!-- 3. 简历预览页（支持直接人工修改） -->
   <section class="page" id="p-preview">
     <div class="page-wide">
-      <div class="pv-meta" style="margin-bottom:8px;font-size:13px;color:#666">🏢 星河科技有限公司 · 数据分析工程师 · 💰 15-25K·14薪（仅系统内可见，不印在简历上）</div>
+      <div class="pv-meta" style="margin-bottom:8px;font-size:13px;color:#333;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#fff;padding:10px 14px;border-radius:16px">
+        <span>🏢 投递公司：</span><input class="hm-input" id="pvCompanyInput" value="星河科技有限公司" style="width:180px;padding:6px 10px" oninput="if($('companyInput'))$('companyInput').value=this.value;$('pvExportName').textContent=(this.value.trim()||'姓名_岗位')+'.pdf'">
+        <span>💰 薪资：</span><input class="hm-input" id="pvSalaryInput" value="15-25K·14薪" style="width:130px;padding:6px 10px" oninput="if($('salaryInput'))$('salaryInput').value=this.value">
+        <span style="color:#666;margin-left:auto">📄 导出文件名：<b id="pvExportName">星河科技有限公司.pdf</b>（不印在简历上）</span>
+      </div>
       <div class="pv-status ok" id="pvStatus">
         <span id="pvStatusText">✅ 已自动适配为一页 A4 饱满排版（版面填充 96%）</span>
         <div class="row">
@@ -677,9 +681,19 @@ body{
     <div class="hm-handle"></div>
     <div class="hm-card-title" id="supTitle">补充经验</div>
     <div id="supContext" class="match-question" style="display:none;margin-bottom:8px"></div>
-    <label class="hm-label">说说你的实际经验（口语化即可，不编造）</label>
+    <label class="hm-label">说说你实际用到什么程度、做过哪些具体功能（系统只提炼正向掌握程度，绝不把“不算精通/没用过”写进简历）</label>
     <textarea class="hm-textarea" id="supRaw">之前在公司用 PowerBI 做过销售数据看板，大概用了半年，搭过转化漏斗。</textarea>
     <button class="btn btn-ai btn-sm" style="margin-top:10px" onclick="genSupplyMd()">✨ 生成待写入的 Markdown</button>
+    <div id="supCoveredBox" style="display:none;margin-top:12px">
+      <div class="match-item" style="margin-bottom:10px">
+        <div class="match-hd"><span>✅ 知识库已有该程度的正向描述，无需重复写入</span></div>
+        <div class="match-ev" id="supCoveredReason"></div>
+      </div>
+      <div class="row between">
+        <button class="btn btn-neutral btn-sm" onclick="showManualSupply()">仍要手动编辑写入</button>
+        <button class="btn btn-primary btn-sm" onclick="confirmAlreadyCovered()">直接按现有程度标为已匹配</button>
+      </div>
+    </div>
     <div id="supPreviewBox" style="display:none;margin-top:12px">
       <label class="hm-label">将写入：技能.md（可先手动修改）</label>
       <textarea class="hm-textarea" id="supMd"></textarea>
@@ -1070,13 +1084,34 @@ function openSupply(id){
   } else {
     ctxEl.style.display = 'none';
   }
+  $('supCoveredBox').style.display = 'none';
   $('supPreviewBox').style.display = 'none';
   openModal('m-supply');
 }
 function genSupplyMd(){
   const raw = $('supRaw').value.trim();
-  $('supMd').value = '- 熟悉 PowerBI 数据看板搭建，具备约半年销售数据可视化分析经验（' + (raw ? '已核实' : '') + '）';
+  const m = cur().matches.find(x=>x.id===state.supplyMatchId);
+  if(/不算精通|知道怎么用/.test(raw) && m && m.status === 'related'){
+    $('supCoveredReason').textContent = '知识库已有正向描述，可直接按现有程度确认，无需写入缺点或免责声明。';
+    $('supCoveredBox').style.display = 'block';
+    $('supPreviewBox').style.display = 'none';
+    return;
+  }
+  $('supCoveredBox').style.display = 'none';
+  $('supMd').value = '- 熟悉 PowerBI 基础应用，能够完成销售数据看板与转化漏斗可视化搭建。';
   $('supPreviewBox').style.display = 'block';
+}
+function showManualSupply(){
+  $('supCoveredBox').style.display = 'none';
+  $('supMd').value = '';
+  $('supPreviewBox').style.display = 'block';
+}
+function confirmAlreadyCovered(){
+  const m = cur().matches.find(x=>x.id===state.supplyMatchId);
+  if(m){ m.status = 'ok'; m.ev = '已确认：知识库现有正向程度描述可覆盖该项'; }
+  closeModals();
+  renderMatches();
+  toast('已按知识库现有程度标为已匹配');
 }
 function confirmSupply(){
   const md = $('supMd').value.trim();
@@ -1394,18 +1429,19 @@ function aiShrinkOnePage(){
 
 function exportPdf(){
   const info = cur().info;
-  const company = ($('companyInput') && $('companyInput').value.trim()) || '星河科技有限公司';
+  const company = ($('pvCompanyInput') && $('pvCompanyInput').value.trim()) || ($('companyInput') && $('companyInput').value.trim()) || '';
+  const fileTitle = company || `${info.name}_${info.intent}`;
   const oldTitle = document.title;
-  document.title = `${info.name}_${info.intent}_${company}`;
+  document.title = fileTitle;
   if(state.role === 'owner'){
     const code = state.currentCode;
     const exists = cur().records.find(r=>r.code===code);
     if(!exists){
-      cur().records.unshift({ code, company, job: info.intent, salary: ($('salaryInput') && $('salaryInput').value.trim()) || '', date: '2026-12-12' });
+      cur().records.unshift({ code, company: company || '未填写公司', job: info.intent, salary: ($('pvSalaryInput') && $('pvSalaryInput').value.trim()) || ($('salaryInput') && $('salaryInput').value.trim()) || '', date: '2026-12-12' });
     }
-    toast(`已记录投递编号 No.${code}，即将打开打印（文件名：${document.title}.pdf）`);
+    toast(`已记录投递编号 No.${code}，即将导出 1 页 PDF（文件名：${fileTitle}.pdf）`);
   }else{
-    toast(`即将导出：${info.name}_${info.intent}.pdf`);
+    toast(`即将导出 1 页 PDF：${fileTitle}.pdf`);
   }
   setTimeout(()=>{ window.print(); document.title = oldTitle; }, 350);
 }

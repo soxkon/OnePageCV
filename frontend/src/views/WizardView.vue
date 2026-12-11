@@ -324,11 +324,11 @@
           <div v-if="gapModal.evidence" style="font-size: 12px; opacity: 0.85">{{ gapModal.evidence }}</div>
           <div v-if="gapModal.question" style="margin-top: 4px; font-weight: 600">💬 {{ gapModal.question }}</div>
         </div>
-        <label class="hm-label">请用口语描述你的真实相关经历（严禁编造）</label>
+        <label class="hm-label">请用口语描述你实际用到什么程度、做过哪些具体工作（系统只提炼正向能力，绝不把缺点写进简历）</label>
         <textarea
           v-model="gapModal.userReply"
           class="hm-textarea"
-          placeholder="例如：之前做过半年 PowerBI 销售看板，负责搭建漏斗和日报可视化"
+          placeholder="例如：平时项目里用它写过后端接口和参数校验；或：用过基础功能做登录缓存"
         ></textarea>
 
         <div class="row" style="margin-top: 10px">
@@ -338,6 +338,34 @@
         </div>
 
         <div v-if="gapModal.error" class="hm-err-box">{{ gapModal.error }}</div>
+
+        <div v-if="gapModal.alreadyCovered" style="margin-top: 14px">
+          <div class="match-item" style="margin-bottom: 10px">
+            <div class="match-hd">
+              <span>✅ 知识库已有该程度的正向描述，无需重复写入</span>
+            </div>
+            <div class="match-ev">{{ gapModal.reason }}</div>
+          </div>
+          <div class="row between">
+            <button class="btn btn-neutral btn-sm" @click="switchToManualGapPreview">仍要手动编辑写入</button>
+            <button class="btn btn-primary btn-sm" @click="confirmAlreadyCovered">
+              直接按现有程度标为已确认（不改知识库）
+            </button>
+          </div>
+        </div>
+
+        <div v-else-if="gapModal.noExperience" style="margin-top: 14px">
+          <div class="match-item skip" style="margin-bottom: 10px; opacity: 1">
+            <div class="match-hd">
+              <span>ℹ️ 暂无该项可写经验，建议直接跳过</span>
+            </div>
+            <div class="match-ev">{{ gapModal.reason }}</div>
+          </div>
+          <div class="row between">
+            <button class="btn btn-neutral btn-sm" @click="gapModal.open = false">取消</button>
+            <button class="btn btn-primary btn-sm" @click="skipFromGapModal">标记为没有（跳过）</button>
+          </div>
+        </div>
 
         <div v-if="gapModal.previewReady" style="margin-top: 14px">
           <label class="hm-label">将写入的目标知识库文档</label>
@@ -434,6 +462,9 @@ const gapModal = reactive({
   converting: false,
   writing: false,
   previewReady: false,
+  alreadyCovered: false,
+  noExperience: false,
+  reason: '',
   targetDoc: '技能.md',
   customDoc: '补充技能.md',
   markdown: '',
@@ -473,7 +504,7 @@ async function loadBaselineFromServer() {
   try {
     const data = await apiFetch('/api/wizard/baseline')
     wizardState.personalInfo = { ...wizardState.personalInfo, ...(data.personal_info || {}) }
-    if (data.photo !== undefined) {
+    if (data.photo) {
       wizardState.photo = data.photo
     }
     for (const k of sectionKeys) {
@@ -612,6 +643,9 @@ async function openGapModal(item) {
   gapModal.markdown = ''
   gapModal.error = ''
   gapModal.previewReady = false
+  gapModal.alreadyCovered = false
+  gapModal.noExperience = false
+  gapModal.reason = ''
   try {
     const docs = await apiFetch('/api/kb/docs')
     if (docs.length) {
@@ -631,6 +665,10 @@ async function runGapConvert() {
     return
   }
   gapModal.converting = true
+  gapModal.previewReady = false
+  gapModal.alreadyCovered = false
+  gapModal.noExperience = false
+  gapModal.reason = ''
   try {
     const res = await apiFetch('/api/wizard/gap-to-kb', {
       method: 'POST',
@@ -646,6 +684,16 @@ async function runGapConvert() {
       gapModal.targetDoc = '__custom__'
       gapModal.customDoc = res.target_doc || '补充技能.md'
     }
+    if (res.already_covered) {
+      gapModal.alreadyCovered = true
+      gapModal.reason = res.reason || '当前知识库已有该程度的正向描述，无需重复写入。'
+      return
+    }
+    if (res.no_experience) {
+      gapModal.noExperience = true
+      gapModal.reason = res.reason || '暂无该项经验，建议直接标记为「没有」跳过。'
+      return
+    }
     gapModal.markdown = res.markdown || ''
     gapModal.previewReady = true
   } catch (err) {
@@ -653,6 +701,33 @@ async function runGapConvert() {
   } finally {
     gapModal.converting = false
   }
+}
+
+function switchToManualGapPreview() {
+  gapModal.alreadyCovered = false
+  gapModal.noExperience = false
+  gapModal.markdown = ''
+  gapModal.previewReady = true
+}
+
+function confirmAlreadyCovered() {
+  if (gapModal.item) {
+    gapModal.item.matched = true
+    gapModal.item.status = 'matched'
+    gapModal.item.decision = 'matched'
+    gapModal.item.evidence = gapModal.reason || gapModal.item.evidence
+    gapModal.item.question = ''
+  }
+  gapModal.open = false
+  showToast('已按知识库现有程度标为已确认')
+}
+
+function skipFromGapModal() {
+  if (gapModal.item) {
+    markSkip(gapModal.item)
+  }
+  gapModal.open = false
+  showToast('已标记为没有，后续生成简历将严格排除')
 }
 
 async function confirmGapWrite() {

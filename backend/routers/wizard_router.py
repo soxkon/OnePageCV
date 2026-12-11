@@ -204,7 +204,7 @@ async def match_kb(req: MatchReq, role: str = Depends(get_current_role)) -> Dict
 
 
 @router.post("/gap-to-kb")
-async def gap_to_kb(req: GapToKbReq, role: str = Depends(get_current_role)) -> Dict[str, str]:
+async def gap_to_kb(req: GapToKbReq, role: str = Depends(get_current_role)) -> Dict[str, Any]:
     """将用户针对缺失技能的补充回复转化为待写入知识库的 Markdown 预览。"""
     reply_text = (req.user_reply or "").strip()
     if not reply_text:

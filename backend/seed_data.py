@@ -1,3 +1,4 @@
+import base64
 from pathlib import Path
 from typing import Dict, List
 from backend.config import DATA_DIR, ROOT_DIR
@@ -129,3 +130,11 @@ def ensure_seed_data() -> None:
             raw = extra_src.read_text(encoding="utf-8").strip()
             if raw:
                 extra_dst.write_text("# 个人经验补充\n\n" + raw + "\n", encoding="utf-8")
+
+    # 若 owner 尚未设置证件照且 docs/证件照.jpg 存在，自动初始化默认证件照
+    photo_dst = DATA_DIR / "owner" / "photo.txt"
+    photo_src = ROOT_DIR / "docs" / "证件照.jpg"
+    if not photo_dst.exists() and photo_src.exists():
+        photo_dst.parent.mkdir(parents=True, exist_ok=True)
+        b64 = base64.b64encode(photo_src.read_bytes()).decode("ascii")
+        photo_dst.write_text(f"data:image/jpeg;base64,{b64}", encoding="utf-8")
