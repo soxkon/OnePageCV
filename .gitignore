@@ -1,0 +1,9 @@
+AGENTS.md
+docs/
+.env
+backend/data/owner/
+.venv/
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/dist/

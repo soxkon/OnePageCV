@@ -1,0 +1,438 @@
+:root {
+  --hm-bg: #F1F3F5;
+  --hm-card: #FFFFFF;
+  --hm-fill: #F1F3F5;
+  --hm-fill-hover: #E6E9ED;
+  --hm-blue: #0A59F7;
+  --hm-blue-hover: #084AD0;
+  --hm-blue-soft: rgba(10, 89, 247, 0.08);
+  --hm-ai-grad: linear-gradient(135deg, #0A59F7 0%, #5B4DFF 55%, #00B4D8 100%);
+  --hm-green: #2EA121;
+  --hm-green-bg: #EAF7E8;
+  --hm-orange: #FA9D3B;
+  --hm-orange-bg: #FFF3E6;
+  --hm-red: #E84026;
+  --hm-red-bg: #FDECE9;
+  --hm-text-1: rgba(0, 0, 0, 0.90);
+  --hm-text-2: rgba(0, 0, 0, 0.60);
+  --hm-text-3: rgba(0, 0, 0, 0.40);
+  --hm-divider: rgba(0, 0, 0, 0.055);
+  --hm-shadow: 0 4px 20px rgba(0, 0, 0, 0.035);
+  --hm-radius: 22px;
+  --hm-radius-sm: 14px;
+  --hm-font: 'HarmonyOS Sans SC', 'PingFang SC', 'MiSans', -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  min-height: 100%;
+  font-family: var(--hm-font);
+  color: var(--hm-text-1);
+  background: var(--hm-bg);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+body {
+  background-image:
+    radial-gradient(620px 320px at 15% -40px, rgba(10, 89, 247, 0.09), transparent 70%),
+    radial-gradient(520px 280px at 90% 40px, rgba(0, 180, 216, 0.07), transparent 70%);
+  background-attachment: fixed;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  min-height: 100vh;
+  position: relative;
+  padding-bottom: 96px;
+}
+
+/* 鸿蒙毛玻璃顶栏 */
+.hm-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(241, 243, 245, 0.78);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--hm-divider);
+}
+
+.hm-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hm-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--hm-ai-grad);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(10, 89, 247, 0.24);
+  flex-shrink: 0;
+}
+
+.hm-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.hm-role-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--hm-blue-soft);
+  color: var(--hm-blue);
+}
+
+.hm-role-pill.demo {
+  background: rgba(91, 77, 255, 0.10);
+  color: #5B4DFF;
+}
+
+/* 页面布局 */
+.hm-page {
+  padding: 16px;
+  animation: fadeUp 0.22s ease-out;
+}
+
+.page-narrow {
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.page-wide {
+  max-width: 940px;
+  margin: 0 auto;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 鸿蒙大圆角卡片 */
+.hm-card {
+  background: var(--hm-card);
+  border-radius: var(--hm-radius);
+  padding: 20px;
+  margin-bottom: 14px;
+  box-shadow: var(--hm-shadow);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+}
+
+.hm-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.hm-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--hm-text-1);
+}
+
+.hm-sub {
+  font-size: 12.5px;
+  color: var(--hm-text-2);
+}
+
+.hm-muted {
+  font-size: 12px;
+  color: var(--hm-text-3);
+}
+
+/* 鸿蒙输入控件 */
+.hm-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hm-text-2);
+  margin: 12px 0 6px;
+}
+
+.hm-input, .hm-textarea, .hm-select {
+  width: 100%;
+  background: var(--hm-fill);
+  border: 1.5px solid transparent;
+  border-radius: var(--hm-radius-sm);
+  padding: 11px 14px;
+  font-size: 14px;
+  color: var(--hm-text-1);
+  font-family: inherit;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.hm-input:focus, .hm-textarea:focus, .hm-select:focus {
+  background: #fff;
+  border-color: var(--hm-blue);
+  box-shadow: 0 0 0 4px rgba(10, 89, 247, 0.10);
+}
+
+.hm-textarea {
+  min-height: 100px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+/* 鸿蒙胶囊按钮 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--hm-blue);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(10, 89, 247, 0.22);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--hm-blue-hover);
+}
+
+.btn-ai {
+  background: var(--hm-ai-grad);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(10, 89, 247, 0.25);
+}
+
+.btn-soft {
+  background: var(--hm-blue-soft);
+  color: var(--hm-blue);
+}
+
+.btn-soft:hover:not(:disabled) {
+  background: rgba(10, 89, 247, 0.14);
+}
+
+.btn-neutral {
+  background: var(--hm-fill);
+  color: var(--hm-text-1);
+}
+
+.btn-neutral:hover:not(:disabled) {
+  background: var(--hm-fill-hover);
+}
+
+.btn-danger-soft {
+  background: var(--hm-red-bg);
+  color: var(--hm-red);
+}
+
+.btn-sm {
+  padding: 6px 13px;
+  font-size: 12px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+/* 列表项 */
+.hm-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 4px;
+  border-bottom: 1px solid var(--hm-divider);
+}
+
+.hm-list-item:last-child {
+  border-bottom: none;
+}
+
+/* 悬浮毛玻璃底部导航栏 */
+.hm-tabbar {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 480px;
+  z-index: 35;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  padding: 5px;
+  display: flex;
+  gap: 4px;
+}
+
+.hm-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: var(--hm-text-2);
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.2s;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+}
+
+.hm-tab svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hm-tab.on {
+  background: var(--hm-blue-soft);
+  color: var(--hm-blue);
+  font-weight: 700;
+}
+
+/* 鸿蒙半模态弹窗 Bottom Sheet */
+.hm-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: fadeIn 0.18s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.hm-sheet {
+  width: 100%;
+  max-width: 600px;
+  background: #fff;
+  border-radius: 28px 28px 0 0;
+  padding: 10px 20px 26px;
+  max-height: 88vh;
+  overflow-y: auto;
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.14);
+  animation: sheetUp 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(36px); }
+  to { transform: none; }
+}
+
+.hm-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.15);
+  margin: 2px auto 14px;
+}
+
+/* 鸿蒙胶囊 Toast */
+.hm-toast {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-14px);
+  z-index: 80;
+  background: rgba(28, 32, 40, 0.92);
+  color: #fff;
+  backdrop-filter: blur(12px);
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.22s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  max-width: 90vw;
+  text-align: center;
+}
+
+.hm-toast.on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.hm-err-box {
+  background: var(--hm-red-bg);
+  color: var(--hm-red);
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  margin-top: 10px;
+  line-height: 1.5;
+}

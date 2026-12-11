@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>OnePageCV · 鸿蒙风格交互原型</title>
+<style>
+:root{
+  --hm-bg:#F1F3F5;
+  --hm-card:#FFFFFF;
+  --hm-fill:#F1F3F5;
+  --hm-fill-hover:#E6E9ED;
+  --hm-blue:#0A59F7;
+  --hm-blue-hover:#084AD0;
+  --hm-blue-soft:rgba(10,89,247,0.08);
+  --hm-ai-grad:linear-gradient(135deg,#0A59F7 0%,#5B4DFF 55%,#00B4D8 100%);
+  --hm-green:#2EA121;
+  --hm-green-bg:#EAF7E8;
+  --hm-orange:#FA9D3B;
+  --hm-orange-bg:#FFF3E6;
+  --hm-red:#E84026;
+  --hm-red-bg:#FDECE9;
+  --hm-text-1:rgba(0,0,0,0.90);
+  --hm-text-2:rgba(0,0,0,0.60);
+  --hm-text-3:rgba(0,0,0,0.40);
+  --hm-divider:rgba(0,0,0,0.055);
+  --hm-shadow:0 4px 20px rgba(0,0,0,0.035);
+  --hm-radius:22px;
+  --hm-radius-sm:14px;
+  --hm-font:'HarmonyOS Sans SC','PingFang SC','MiSans',-apple-system,BlinkMacSystemFont,'Microsoft YaHei',sans-serif;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;font-family:var(--hm-font);color:var(--hm-text-1);background:var(--hm-bg);font-size:14px;line-height:1.5;overflow-x:hidden}
+body{
+  background-image:
+    radial-gradient(620px 320px at 15% -40px,rgba(10,89,247,0.09),transparent 70%),
+    radial-gradient(520px 280px at 90% 40px,rgba(0,180,216,0.07),transparent 70%);
+  background-attachment:fixed;
+}
+
+/* 顶部原型调试控制条 */
+.proto-bar{
+  position:sticky;top:0;z-index:50;
+  background:rgba(255,255,255,0.86);
+  backdrop-filter:blur(20px) saturate(180%);
+  -webkit-backdrop-filter:blur(20px) saturate(180%);
+  border-bottom:1px solid var(--hm-divider);
+  padding:8px 14px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  font-size:12px;
+}
+.proto-bar .pb-left{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.proto-bar .pb-badge{background:var(--hm-blue-soft);color:var(--hm-blue);font-weight:600;padding:3px 9px;border-radius:999px}
+.proto-bar .pb-seg{display:inline-flex;background:var(--hm-fill);padding:3px;border-radius:999px;gap:2px}
+.proto-bar .pb-seg button{border:none;background:transparent;padding:4px 10px;border-radius:999px;font-size:12px;color:var(--hm-text-2);cursor:pointer;font-weight:500;transition:all .2s}
+.proto-bar .pb-seg button.on{background:#fff;color:var(--hm-blue);box-shadow:0 1px 4px rgba(0,0,0,0.08);font-weight:600}
+
+/* 容器壳：宽屏自适应 / 手机视图切换 */
+.app-shell{
+  width:100%;max-width:980px;margin:0 auto;min-height:calc(100vh - 42px);
+  position:relative;padding-bottom:96px;transition:max-width .28s cubic-bezier(.2,.8,.2,1);
+}
+.app-shell.phone-mode{
+  max-width:430px;
+  margin:12px auto 24px;
+  background:var(--hm-bg);
+  border-radius:34px;
+  box-shadow:0 20px 50px rgba(0,0,0,0.10),0 0 0 8px rgba(255,255,255,0.8);
+  overflow:hidden;
+  min-height:820px;
+}
+.app-shell.phone-mode .hm-tabbar{max-width:414px}
+
+/* 鸿蒙毛玻璃顶栏 */
+.hm-header{
+  position:sticky;top:41px;z-index:30;
+  background:rgba(241,243,245,0.78);
+  backdrop-filter:blur(24px) saturate(180%);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);
+  padding:12px 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid var(--hm-divider);
+}
+.app-shell.phone-mode .hm-header{top:0}
+.hm-brand{display:flex;align-items:center;gap:10px}
+.hm-logo{
+  width:32px;height:32px;border-radius:10px;
+  background:var(--hm-ai-grad);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:14px;box-shadow:0 4px 12px rgba(10,89,247,0.24);
+}
+.hm-title{font-size:17px;font-weight:700;letter-spacing:-0.2px}
+.hm-role-pill{
+  font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;
+  background:var(--hm-blue-soft);color:var(--hm-blue);
+}
+.hm-role-pill.demo{background:rgba(91,77,255,0.10);color:#5B4DFF}
+
+/* 页面与内容限宽 */
+.page{display:none;padding:14px 16px;animation:fadeUp .22s ease-out}
+.page.on{display:block}
+.page-narrow{max-width:600px;margin:0 auto}
+.page-wide{max-width:940px;margin:0 auto}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* 鸿蒙大圆角卡片 */
+.hm-card{
+  background:var(--hm-card);border-radius:var(--hm-radius);
+  padding:18px;margin-bottom:14px;
+  box-shadow:var(--hm-shadow);border:1px solid rgba(255,255,255,0.9);
+}
+.hm-card-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.hm-card-title{font-size:16px;font-weight:700;color:var(--hm-text-1)}
+.hm-sub{font-size:12px;color:var(--hm-text-2)}
+.hm-muted{font-size:12px;color:var(--hm-text-3)}
+
+/* 鸿蒙输入控件（无边框浅灰填充态） */
+.hm-label{display:block;font-size:12px;font-weight:600;color:var(--hm-text-2);margin:10px 0 6px}
+.hm-input,.hm-textarea,.hm-select{
+  width:100%;background:var(--hm-fill);
+  border:1.5px solid transparent;border-radius:var(--hm-radius-sm);
+  padding:11px 14px;font-size:14px;color:var(--hm-text-1);
+  font-family:inherit;outline:none;transition:all .2s;
+}
+.hm-input:focus,.hm-textarea:focus,.hm-select:focus{
+  background:#fff;border-color:var(--hm-blue);
+  box-shadow:0 0 0 4px rgba(10,89,247,0.10);
+}
+.hm-textarea{min-height:88px;resize:vertical;line-height:1.55}
+
+/* 鸿蒙胶囊按钮 */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600;
+  cursor:pointer;transition:transform .12s ease,background .2s ease,box-shadow .2s ease;
+  font-family:inherit;white-space:nowrap;
+}
+.btn:active{transform:scale(0.96)}
+.btn-primary{background:var(--hm-blue);color:#fff;box-shadow:0 4px 12px rgba(10,89,247,0.22)}
+.btn-primary:hover{background:var(--hm-blue-hover)}
+.btn-ai{background:var(--hm-ai-grad);color:#fff;box-shadow:0 4px 14px rgba(10,89,247,0.25)}
+.btn-soft{background:var(--hm-blue-soft);color:var(--hm-blue)}
+.btn-soft:hover{background:rgba(10,89,247,0.14)}
+.btn-neutral{background:var(--hm-fill);color:var(--hm-text-1)}
+.btn-neutral:hover{background:var(--hm-fill-hover)}
+.btn-danger-soft{background:var(--hm-red-bg);color:var(--hm-red)}
+.btn-sm{padding:6px 13px;font-size:12px}
+.btn-block{width:100%}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+
+/* 鸿蒙步进指示器 */
+.hm-steps{display:flex;align-items:center;gap:6px;margin-bottom:14px;padding:4px 2px}
+.hm-step{flex:1;display:flex;flex-direction:column;gap:5px;cursor:pointer}
+.hm-step i{display:block;height:4px;border-radius:999px;background:rgba(0,0,0,0.08);transition:all .25s}
+.hm-step span{font-size:11px;color:var(--hm-text-3);font-weight:500;text-align:center}
+.hm-step.done i,.hm-step.on i{background:var(--hm-blue)}
+.hm-step.on span{color:var(--hm-blue);font-weight:700}
+
+/* 岗位胶囊选择 */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.chip{
+  padding:8px 15px;border-radius:999px;font-size:13px;font-weight:500;
+  background:var(--hm-fill);color:var(--hm-text-1);cursor:pointer;transition:all .18s;
+  border:1.5px solid transparent;
+}
+.chip.on{background:var(--hm-blue-soft);color:var(--hm-blue);border-color:rgba(10,89,247,0.35);font-weight:600}
+
+/* 上传区 */
+.upload-zone{
+  border:1.5px dashed rgba(10,89,247,0.32);background:rgba(10,89,247,0.03);
+  border-radius:18px;padding:22px 16px;text-align:center;cursor:pointer;transition:all .2s;
+}
+.upload-zone:hover{background:rgba(10,89,247,0.06);border-color:var(--hm-blue)}
+.thumbs{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.thumb-item{
+  width:78px;height:98px;border-radius:14px;overflow:hidden;position:relative;
+  background:#E7ECF5;border:1px solid var(--hm-divider);display:flex;align-items:center;justify-content:center;
+}
+.thumb-item img{width:100%;height:100%;object-fit:cover}
+.thumb-del{
+  position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:999px;
+  border:none;background:rgba(0,0,0,0.55);color:#fff;font-size:12px;cursor:pointer;line-height:20px;
+}
+
+/* 匹配列表 */
+.match-item{border-radius:16px;padding:12px 14px;margin-bottom:10px;background:var(--hm-green-bg)}
+.match-item.miss{background:var(--hm-orange-bg)}
+.match-item.skip{background:var(--hm-fill);opacity:.78}
+.match-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:13.5px}
+.badge{font-size:11px;padding:2px 9px;border-radius:999px;font-weight:600}
+.badge-ok{background:rgba(46,161,33,0.14);color:var(--hm-green)}
+.badge-miss{background:rgba(250,157,59,0.18);color:#C46B00}
+.badge-skip{background:rgba(0,0,0,0.08);color:var(--hm-text-2)}
+.match-ev{font-size:12px;color:var(--hm-text-2);margin-top:5px}
+
+/* 板块优化对比 */
+.diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+@media (max-width:460px){.diff-grid{grid-template-columns:1fr}}
+.diff-box{background:var(--hm-fill);border-radius:14px;padding:11px;font-size:12.5px;line-height:1.6;white-space:pre-wrap}
+.diff-box.ai{background:rgba(10,89,247,0.055);border:1px solid rgba(10,89,247,0.14)}
+.diff-tag{display:inline-block;font-size:11px;font-weight:700;color:var(--hm-text-2);margin-bottom:4px}
+.diff-box.ai .diff-tag{color:var(--hm-blue)}
+
+/* 列表条目 */
+.hm-list-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 4px;border-bottom:1px solid var(--hm-divider);
+}
+.hm-list-item:last-child{border-bottom:none}
+
+/* 悬浮毛玻璃底部导航栏 */
+.hm-tabbar{
+  position:fixed;bottom:12px;left:50%;transform:translateX(-50%);
+  width:calc(100% - 24px);max-width:460px;z-index:35;
+  background:rgba(255,255,255,0.84);
+  backdrop-filter:blur(26px) saturate(180%);
+  -webkit-backdrop-filter:blur(26px) saturate(180%);
+  border:1px solid rgba(255,255,255,0.9);
+  box-shadow:0 8px 28px rgba(0,0,0,0.08);
+  border-radius:999px;padding:5px;
+  display:flex;gap:4px;
+}
+.hm-tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:7px 4px;border-radius:999px;text-decoration:none;color:var(--hm-text-2);
+  font-size:11px;font-weight:500;transition:all .2s;cursor:pointer;border:none;background:transparent;
+}
+.hm-tab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hm-tab.on{background:var(--hm-blue-soft);color:var(--hm-blue);font-weight:700}
+
+/* 预览页工具栏与状态卡 */
+.pv-status{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:12px 16px;border-radius:18px;margin-bottom:12px;font-size:13px;font-weight:600;
+}
+.pv-status.ok{background:var(--hm-green-bg);color:#1E7B14}
+.pv-status.under{background:var(--hm-orange-bg);color:#B85C00}
+.pv-status.over{background:var(--hm-red-bg);color:var(--hm-red)}
+.pv-toolbar{
+  background:var(--hm-card);border-radius:18px;padding:10px 14px;margin-bottom:12px;
+  box-shadow:var(--hm-shadow);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+}
+/* 鸿蒙拨动开关 */
+.hm-switch-wrap{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600}
+.hm-switch{
+  width:42px;height:24px;border-radius:999px;background:rgba(0,0,0,0.16);
+  position:relative;transition:background .22s;flex-shrink:0;
+}
+.hm-switch::after{
+  content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;
+  border-radius:999px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,0.18);transition:transform .22s;
+}
+.hm-switch.on{background:var(--hm-blue)}
+.hm-switch.on::after{transform:translateX(18px)}
+
+/* 1:1 还原《简历模板.jpg》的 A4 纸张样式 */
+.paper-stage{
+  background:#DFE4EC;border-radius:20px;padding:14px;overflow:hidden;
+  box-shadow:inset 0 2px 8px rgba(0,0,0,0.06);
+}
+.paper-scale-box{transform-origin:top left}
+.paper{
+  --r-fs:13.8px;--r-lh:1.66;--r-sec-mt:13px;--r-body-py:7px;
+  width:794px;height:1123px;background:#FFFFFF;position:relative;
+  color:#1E2430;font-size:var(--r-fs);line-height:var(--r-lh);overflow:hidden;
+  box-shadow:0 8px 30px rgba(0,0,0,0.14);
+  font-family:'PingFang SC','Microsoft YaHei',sans-serif;
+}
+.r-head{display:flex;align-items:center;height:84px;padding-top:18px}
+.r-head .r-title{
+  width:430px;height:64px;line-height:64px;background:#1A3578;color:#fff;
+  font-size:32px;font-weight:700;letter-spacing:6px;padding-left:46px;
+  clip-path:polygon(0 0,90% 0,100% 100%,0 100%);
+}
+.r-head .r-en{
+  flex:1;font-size:21px;font-weight:800;letter-spacing:1.2px;color:#1A202C;padding-left:14px;
+}
+.r-head .r-qr{
+  width:64px;height:64px;margin-right:34px;flex-shrink:0;
+  border:1px solid #E2E8F0;border-radius:6px;padding:3px;background:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.r-sec{margin:var(--r-sec-mt) 32px 0;position:relative;border-radius:6px;transition:outline .15s,background .15s}
+.r-sec-bar{display:flex;align-items:stretch;height:29px}
+.r-sec-bar b{
+  background:#1A3578;color:#fff;font-size:15.5px;font-weight:700;letter-spacing:1px;
+  line-height:29px;padding:0 28px 0 16px;position:relative;z-index:2;
+  clip-path:polygon(0 0,88% 0,100% 100%,0 100%);
+}
+.r-sec-bar i{
+  flex:1;background:#C5CAD3;margin-left:-14px;
+  clip-path:polygon(14px 0,98.5% 0,100% 100%,0 100%);
+  border-left:5px solid #fff;
+}
+.r-sec-body{padding:var(--r-body-py) 8px 3px;white-space:pre-line}
+.r-info-grid{display:grid;grid-template-columns:1fr 1fr 106px;gap:5px 12px;align-items:center}
+.r-info-item{display:flex;align-items:center;gap:6px;font-size:var(--r-fs)}
+.r-info-ico{
+  width:17px;height:17px;border-radius:4px;background:#1A3578;color:#fff;
+  display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.r-info-ico svg{width:11px;height:11px;fill:currentColor}
+.r-photo{
+  grid-column:3;grid-row:1/5;width:102px;height:128px;
+  border:1px solid #D1D8E4;background:#78C2E4;overflow:hidden;border-radius:2px;
+  display:flex;align-items:center;justify-content:center;justify-self:end;
+}
+.r-photo img{width:100%;height:100%;object-fit:cover}
+.r-foot{
+  position:absolute;bottom:14px;left:32px;right:32px;
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:11px;color:#94A3B8;border-top:1px solid #F1F5F9;padding-top:6px;
+}
+
+/* 预览页可直接人工修改交互态 */
+.r-sec.editable-hint{cursor:pointer}
+.r-sec.editable-hint:hover{outline:2px dashed #0A59F7;outline-offset:3px;background:rgba(10,89,247,0.025)}
+.r-edit-pill{
+  position:absolute;top:2px;right:6px;z-index:4;
+  background:#0A59F7;color:#fff;font-size:11px;font-weight:600;
+  padding:2px 9px;border-radius:999px;opacity:0;pointer-events:none;
+  transition:opacity .15s;box-shadow:0 2px 8px rgba(10,89,247,0.3);
+}
+.r-sec.editable-hint:hover .r-edit-pill{opacity:1}
+.paper.inline-editing .r-sec-body[contenteditable="true"]{
+  background:rgba(10,89,247,0.035);border-radius:6px;outline:1.5px solid rgba(10,89,247,0.35);
+  cursor:text;
+}
+.paper.inline-editing .r-sec-body[contenteditable="true"]:focus{
+  background:#fff;outline:2px solid #0A59F7;
+}
+
+/* 鸿蒙半模态弹窗 Bottom Sheet */
+.hm-modal{
+  position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(0,0,0,0.36);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.hm-modal.on{display:flex;animation:fadeIn .18s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.hm-sheet{
+  width:100%;max-width:560px;background:#fff;border-radius:28px 28px 0 0;
+  padding:10px 20px 24px;max-height:88vh;overflow-y:auto;
+  box-shadow:0 -10px 40px rgba(0,0,0,0.14);
+  animation:sheetUp .24s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes sheetUp{from{transform:translateY(36px)}to{transform:none}}
+.hm-handle{width:38px;height:4px;border-radius:999px;background:rgba(0,0,0,0.15);margin:2px auto 14px}
+
+/* 鸿蒙胶囊 Toast */
+.hm-toast{
+  position:fixed;top:56px;left:50%;transform:translateX(-50%) translateY(-14px);z-index:80;
+  background:rgba(28,32,40,0.90);color:#fff;backdrop-filter:blur(12px);
+  padding:9px 18px;border-radius:999px;font-size:13px;font-weight:500;
+  opacity:0;pointer-events:none;transition:all .22s ease;box-shadow:0 8px 24px rgba(0,0,0,0.18);
+  max-width:90vw;text-align:center;
+}
+.hm-toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 打印专用样式：严格一页 A4，隐藏一切界面与编辑标记 */
+@media print{
+  @page{size:A4 portrait;margin:0}
+  body{background:#fff !important}
+  .proto-bar,.hm-header,.hm-tabbar,.pv-status,.pv-toolbar,.pv-actions,.r-edit-pill,.hm-modal,.hm-toast{display:none !important}
+  .app-shell,.app-shell.phone-mode{max-width:none !important;margin:0 !important;padding:0 !important;box-shadow:none !important;border-radius:0 !important;min-height:auto !important}
+  .page{display:none !important;padding:0 !important}
+  #p-preview{display:block !important}
+  .paper-stage{background:none !important;padding:0 !important;box-shadow:none !important;border-radius:0 !important}
+  .paper-scale-box{transform:none !important;width:794px !important;height:1123px !important}
+  .paper{box-shadow:none !important;margin:0 !important}
+  .r-sec,.r-sec:hover,.r-sec-body{outline:none !important;background:transparent !important}
+}
+</style>
+</head>
+<body>
+
+<!-- 原型调试条 -->
+<div class="proto-bar">
+  <div class="pb-left">
+    <span class="pb-badge">HarmonyOS 原型</span>
+    <div class="pb-seg" id="roleSeg">
+      <button class="on" onclick="switchRole('owner')">本人密钥</button>
+      <button onclick="switchRole('demo')">演示密钥(扫码)</button>
+    </div>
+  </div>
+  <div class="pb-seg" id="viewSeg">
+    <button class="on" onclick="setViewport('wide')">🖥 自适应宽屏</button>
+    <button onclick="setViewport('phone')">📱 手机视图</button>
+  </div>
+</div>
+
+<div class="app-shell" id="appShell">
+  <!-- 鸿蒙毛玻璃顶栏 -->
+  <header class="hm-header" id="hmHeader" style="display:none">
+    <div class="hm-brand">
+      <div class="hm-logo">CV</div>
+      <div>
+        <div class="hm-title">OnePageCV</div>
+      </div>
+      <span class="hm-role-pill" id="kbTag">我的知识库</span>
+    </div>
+    <button class="btn btn-neutral btn-sm" onclick="logout()">退出切换</button>
+  </header>
+
+  <!-- 1. 密钥页 -->
+  <section class="page on" id="p-login">
+    <div class="page-narrow" style="padding-top:42px">
+      <div style="text-align:center;margin-bottom:26px">
+        <div class="hm-logo" style="width:60px;height:60px;border-radius:18px;font-size:22px;margin:0 auto 14px">CV</div>
+        <h1 style="font-size:26px;font-weight:700;letter-spacing:-0.4px">OnePageCV</h1>
+        <p class="hm-sub" style="margin-top:4px">线下招聘会 · 一页针对性简历智能生成</p>
+      </div>
+      <div class="hm-card" style="padding:24px">
+        <div class="hm-card-title" style="margin-bottom:6px">输入访问密钥</div>
+        <p class="hm-sub" style="margin-bottom:14px">输入本人密钥进入个人知识库；输入 <b>demo</b> 可体验面试官扫码演示模式。</p>
+        <input class="hm-input" id="keyInput" placeholder="请输入密钥（例如 owner 或 demo）" onkeydown="if(event.key==='Enter')login()">
+        <p id="keyErr" style="color:var(--hm-red);font-size:12px;margin-top:6px;display:none">密钥无效，请输入正确密钥（测试可填 owner 或 demo）</p>
+        <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="login()">进入系统</button>
+        <p class="hm-muted" style="margin-top:12px;text-align:center">密钥自动保存在本机浏览器 · 扫码访问无需手动输入</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 生成向导页 -->
+  <section class="page" id="p-wizard">
+    <div class="page-narrow">
+      <div class="hm-steps" id="stepBar">
+        <div class="hm-step on" onclick="goStep(1)"><i></i><span>1.上传需求</span></div>
+        <div class="hm-step" onclick="goStep(2)"><i></i><span>2.确认岗位</span></div>
+        <div class="hm-step" onclick="goStep(3)"><i></i><span>3.匹配补充</span></div>
+        <div class="hm-step" onclick="goStep(4)"><i></i><span>4.板块优化</span></div>
+      </div>
+
+      <!-- Step 1 -->
+      <div class="wz" id="wz1">
+        <div class="hm-card">
+          <div class="hm-card-hd">
+            <span class="hm-card-title">上传招聘需求图片</span>
+            <button class="btn btn-soft btn-sm" onclick="addSampleImg()">填入示例图</button>
+          </div>
+          <label class="upload-zone" style="display:block">
+            <input type="file" accept="image/*" multiple style="display:none" onchange="onPickFiles(this)">
+            <div style="font-size:26px;margin-bottom:4px">📷</div>
+            <div style="font-weight:600;color:var(--hm-blue)">拍照或从相册选择（1~3 张）</div>
+            <div class="hm-muted" style="margin-top:4px">支持招聘海报、现场展板照片、Boss直聘截图</div>
+          </label>
+          <div class="thumbs" id="thumbs"></div>
+
+          <label class="hm-label">投递岗位（可不填）</label>
+          <input class="hm-input" id="jobInput" placeholder="不填或填不清楚时，AI 会从图片提取候选岗位让你点选">
+
+          <button class="btn btn-ai btn-block" style="margin-top:16px" onclick="analyzeJD()">✨ AI 识别招聘需求</button>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="wz" id="wz2" style="display:none">
+        <div class="hm-card">
+          <div class="hm-card-title">确认投递岗位与公司</div>
+          <p class="hm-sub" style="margin:4px 0 8px">AI 从招聘图中识别出以下候选岗位，请点选或补充：</p>
+          <div class="chips" id="jobChips">
+            <span class="chip on" onclick="pickJob(this,'数据分析工程师')">数据分析工程师</span>
+            <span class="chip" onclick="pickJob(this,'大数据开发工程师')">大数据开发工程师</span>
+            <span class="chip" onclick="pickJob(this,'Python 数据开发')">Python 数据开发</span>
+          </div>
+          <label class="hm-label">当前选定岗位（将作为简历“求职意向”）</label>
+          <input class="hm-input" id="selectedJobInput" value="数据分析工程师" oninput="syncJobTitle(this.value)">
+
+          <label class="hm-label">公司名称（AI 识别，仅系统内记录用，绝不印在简历上）</label>
+          <input class="hm-input" id="companyInput" value="星河科技有限公司" placeholder="可修改或留空">
+
+          <div class="row between" style="margin-top:16px">
+            <button class="btn btn-neutral" onclick="goStep(1)">上一步</button>
+            <button class="btn btn-primary" onclick="goStep(3)">下一步：匹配知识库</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="wz" id="wz3" style="display:none">
+        <div class="hm-card">
+          <div class="hm-card-hd">
+            <span class="hm-card-title">岗位要求与知识库匹配</span>
+            <span class="hm-sub">禁止编造 · 缺失必先确认</span>
+          </div>
+          <div id="matchList"></div>
+          <div class="row between" style="margin-top:14px">
+            <button class="btn btn-neutral" onclick="goStep(2)">上一步</button>
+            <button class="btn btn-primary" onclick="goStep(4)">下一步：板块优化</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="wz" id="wz4" style="display:none">
+        <div class="hm-card">
+          <div class="hm-card-hd">
+            <span class="hm-card-title">各板块内容优化</span>
+            <span class="hm-sub">可采纳 / 不采纳 / 人工修改</span>
+          </div>
+          <p class="hm-sub">个人信息直接取自知识库 <b>基本信息.md</b>，不经过 AI 改写。</p>
+        </div>
+
+        <div class="hm-card" id="optInfoCard"></div>
+        <div id="optSections"></div>
+
+        <div class="row between" style="margin-top:12px">
+          <button class="btn btn-neutral" onclick="goStep(3)">上一步</button>
+          <button class="btn btn-ai" onclick="openPreview()">✨ 生成一页简历预览</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 简历预览页（支持直接人工修改） -->
+  <section class="page" id="p-preview">
+    <div class="page-wide">
+      <div class="pv-status ok" id="pvStatus">
+        <span id="pvStatusText">✅ 一页 A4 已饱满排满（版面填充 96%）</span>
+        <div class="row">
+          <button class="btn btn-neutral btn-sm" id="btnSimUnder" onclick="simulateUnderflow()">模拟留白</button>
+          <button class="btn btn-neutral btn-sm" id="btnSimOver" onclick="simulateOverflow()">模拟超页</button>
+          <button class="btn btn-ai btn-sm" id="btnAiExpand" style="display:none" onclick="aiExpandOnePage()">✨ AI 充实排满</button>
+          <button class="btn btn-ai btn-sm" id="btnAiShrink" style="display:none" onclick="aiShrinkOnePage()">✨ AI 精简至一页</button>
+        </div>
+      </div>
+
+      <div class="pv-toolbar">
+        <div class="row">
+          <span class="hm-sub">💡 点击简历任意板块可弹窗精修；或开启：</span>
+          <label class="hm-switch-wrap" onclick="toggleInlineEdit()">
+            <span class="hm-switch" id="inlineSwitch"></span>
+            <span>纸面直改</span>
+          </label>
+        </div>
+        <div class="row pv-actions">
+          <button class="btn btn-neutral btn-sm" onclick="showPage('wizard')">返回向导</button>
+          <button class="btn btn-primary btn-sm" onclick="exportPdf()">导出 PDF</button>
+        </div>
+      </div>
+
+      <div class="paper-stage" id="paperStage">
+        <div class="paper-scale-box" id="paperScaleBox">
+          <div class="paper" id="resumePaper">
+            <!-- 页眉 -->
+            <div class="r-head">
+              <div class="r-title">个人简历</div>
+              <div class="r-en">PERSONAL RESUME</div>
+              <div class="r-qr" title="二维码仅含演示密钥与随机编号，不含公司名">
+                <svg viewBox="0 0 29 29" width="52" height="52" shape-rendering="crispEdges">
+                  <rect width="29" height="29" fill="#fff"/>
+                  <path fill="#111" d="M1 1h7v7H1zm1 1v5h5V2zm1 1h3v3H3zm18-2h7v7h-7zm1 1v5h5V2zm1 1h3v3h-3zM1 21h7v7H1zm1 1v5h5v-5zm1 1h3v3H3zM10 1h2v2h-2zm4 0h3v1h-3zm-2 3h2v2h-2zm3 0h2v3h-2zm3-2h1v4h-1zM10 7h3v2h-3zm5 1h4v1h-4zM1 10h2v3H1zm3 1h3v2H4zm4-1h2v3H8zm3 1h2v2h-2zm3-1h3v2h-3zm4 1h3v2h-3zm4-1h2v3h-2zm3 0h3v2h-3zM2 15h3v2H2zm5 0h2v3H7zm4 0h3v2h-3zm5 0h2v3h-2zm4 0h3v2h-3zm5 0h2v4h-2zM1 18h4v2H1zm5 1h3v1H6zm4-1h2v2h-2zm3 1h4v2h-4zm5-1h3v2h-3zm5 1h4v2h-4zM10 21h2v3h-2zm3 2h3v2h-3zm4-2h2v3h-2zm3 1h2v2h-2zm3-1h4v2h-4zm-13 4h2v3h-2zm4 1h3v2h-3zm4-1h4v3h-4zm5 1h4v2h-4z"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- 6 大板块（均可点击编辑） -->
+            <div class="r-sec editable-hint" data-sec="info" onclick="onPaperSecClick(event,'info')">
+              <span class="r-edit-pill">✏️ 编辑</span>
+              <div class="r-sec-bar"><b>个人信息</b><i></i></div>
+              <div class="r-sec-body" id="rBodyInfo"></div>
+            </div>
+
+            <div class="r-sec editable-hint" data-sec="edu" onclick="onPaperSecClick(event,'edu')">
+              <span class="r-edit-pill">✏️ 编辑</span>
+              <div class="r-sec-bar"><b>教育背景</b><i></i></div>
+              <div class="r-sec-body" id="rBodyEdu"></div>
+            </div>
+
+            <div class="r-sec editable-hint" data-sec="work" onclick="onPaperSecClick(event,'work')">
+              <span class="r-edit-pill">✏️ 编辑</span>
+              <div class="r-sec-bar"><b>工作经历</b><i></i></div>
+              <div class="r-sec-body" id="rBodyWork"></div>
+            </div>
+
+            <div class="r-sec editable-hint" data-sec="skill" onclick="onPaperSecClick(event,'skill')">
+              <span class="r-edit-pill">✏️ 编辑</span>
+              <div class="r-sec-bar"><b>核心技能</b><i></i></div>
+              <div class="r-sec-body" id="rBodySkill"></div>
+            </div>
+
+            <div class="r-sec editable-hint" data-sec="project" onclick="onPaperSecClick(event,'project')">
+              <span class="r-edit-pill">✏️ 编辑</span>
+              <div class="r-sec-bar"><b>项目经历</b><i></i></div>
+              <div class="r-sec-body" id="rBodyProject"></div>
+            </div>
+
+            <div class="r-sec editable-hint" data-sec="honor" onclick="onPaperSecClick(event,'honor')">
+              <span class="r-edit-pill">✏️ 编辑</span>
+              <div class="r-sec-bar"><b>荣誉奖项</b><i></i></div>
+              <div class="r-sec-body" id="rBodyHonor"></div>
+            </div>
+
+            <!-- 页脚 -->
+            <div class="r-foot">
+              <span id="rFootGithub">github.com/OnePageCV/OnePageCV</span>
+              <span id="rFootCode">No.K7Q2</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 知识库页 -->
+  <section class="page" id="p-kb">
+    <div class="page-narrow">
+      <div class="hm-card">
+        <div class="hm-card-hd">
+          <div>
+            <div class="hm-card-title" id="kbTitle">我的知识库</div>
+            <div class="hm-sub">Markdown 文档 · 与当前密钥完全隔离</div>
+          </div>
+          <div class="row">
+            <button class="btn btn-ai btn-sm" onclick="openAiIngest()">✨ AI 录入</button>
+            <button class="btn btn-primary btn-sm" onclick="openDocEditor(null)">新建文档</button>
+          </div>
+        </div>
+        <div id="kbDocList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 投递记录页（仅本人密钥） -->
+  <section class="page" id="p-records">
+    <div class="page-narrow">
+      <div class="hm-card">
+        <div class="hm-card-hd">
+          <div>
+            <div class="hm-card-title">投递记录对照表</div>
+            <div class="hm-sub">仅本人密钥可见 · 通过页脚编号反查投递公司</div>
+          </div>
+        </div>
+        <input class="hm-input" id="recSearch" placeholder="输入简历页脚编号（如 K7Q2）或公司名搜索" oninput="renderRecords()">
+        <div id="recList" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 无权限页 -->
+  <section class="page" id="p-forbidden">
+    <div class="page-narrow">
+      <div class="hm-card" style="text-align:center;padding:48px 20px">
+        <div style="font-size:38px;margin-bottom:10px">🔒</div>
+        <div class="hm-card-title">403 · 无权限访问</div>
+        <p class="hm-sub" style="margin-top:6px">演示密钥无法查看求职者的投递记录与公司对照表。</p>
+        <button class="btn btn-soft" style="margin-top:16px" onclick="showPage('wizard')">返回生成简历</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 鸿蒙毛玻璃悬浮底部导航 -->
+  <nav class="hm-tabbar" id="hmTabbar" style="display:none">
+    <button class="hm-tab on" data-p="wizard" onclick="showPage('wizard')">
+      <svg viewBox="0 0 24 24"><path d="M12 3l2.2 4.8L19 10l-4.8 2.2L12 17l-2.2-4.8L5 10l4.8-2.2z"/><path d="M19 16l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></svg>
+      <span>生成简历</span>
+    </button>
+    <button class="hm-tab" data-p="preview" onclick="openPreview()">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+      <span>简历预览</span>
+    </button>
+    <button class="hm-tab" data-p="kb" onclick="showPage('kb')">
+      <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>知识库</span>
+    </button>
+    <button class="hm-tab" data-p="records" id="navRec" onclick="showPage('records')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="14" y2="13"/></svg>
+      <span>投递记录</span>
+    </button>
+  </nav>
+</div>
+
+<!-- 半模态弹窗 1：补充缺口写入知识库 -->
+<div class="hm-modal" id="m-supply">
+  <div class="hm-sheet">
+    <div class="hm-handle"></div>
+    <div class="hm-card-title" id="supTitle">补充经验</div>
+    <label class="hm-label">说说你的实际经验（口语化即可，不编造）</label>
+    <textarea class="hm-textarea" id="supRaw">之前在公司用 PowerBI 做过销售数据看板，大概用了半年，搭过转化漏斗。</textarea>
+    <button class="btn btn-ai btn-sm" style="margin-top:10px" onclick="genSupplyMd()">✨ 生成待写入的 Markdown</button>
+    <div id="supPreviewBox" style="display:none;margin-top:12px">
+      <label class="hm-label">将写入：技能.md（可先手动修改）</label>
+      <textarea class="hm-textarea" id="supMd"></textarea>
+      <div class="row between" style="margin-top:12px">
+        <button class="btn btn-neutral" onclick="closeModals()">取消</button>
+        <button class="btn btn-primary" onclick="confirmSupply()">确认写入知识库</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 半模态弹窗 2：板块编辑 / 预览页点击人工修改 -->
+<div class="hm-modal" id="m-sec-edit">
+  <div class="hm-sheet">
+    <div class="hm-handle"></div>
+    <div class="hm-card-hd">
+      <span class="hm-card-title" id="secEditTitle">修改板块</span>
+      <span class="hm-sub">保存后实时更新简历预览</span>
+    </div>
+    <div id="secEditInfoForm" style="display:none">
+      <div class="row" style="gap:10px">
+        <div style="flex:1"><label class="hm-label">姓名</label><input class="hm-input" id="fName"></div>
+        <div style="flex:1"><label class="hm-label">籍贯</label><input class="hm-input" id="fOrigin"></div>
+      </div>
+      <div class="row" style="gap:10px">
+        <div style="flex:1"><label class="hm-label">出生年月</label><input class="hm-input" id="fBirth"></div>
+        <div style="flex:1"><label class="hm-label">毕业院校</label><input class="hm-input" id="fSchool"></div>
+      </div>
+      <div class="row" style="gap:10px">
+        <div style="flex:1"><label class="hm-label">手机号码</label><input class="hm-input" id="fPhone"></div>
+        <div style="flex:1"><label class="hm-label">邮箱</label><input class="hm-input" id="fEmail"></div>
+      </div>
+      <label class="hm-label">求职意向（仅展示岗位，不展示公司）</label>
+      <input class="hm-input" id="fIntent">
+      <div class="row" style="margin-top:12px">
+        <label class="btn btn-soft btn-sm" style="cursor:pointer">
+          上传/更换证件照
+          <input type="file" accept="image/*" style="display:none" onchange="onPickPhoto(this)">
+        </label>
+      </div>
+    </div>
+    <div id="secEditTextForm">
+      <textarea class="hm-textarea" id="secEditArea" style="min-height:170px"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn btn-ai btn-sm" onclick="aiPolishEditor()">✨ 一键优化表达</button>
+        <button class="btn btn-soft btn-sm" onclick="aiTrimEditor()">✂️ 缩减篇幅</button>
+      </div>
+    </div>
+    <div class="row between" style="margin-top:16px">
+      <button class="btn btn-neutral" onclick="closeModals()">取消</button>
+      <button class="btn btn-primary" onclick="saveSecEdit()">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 半模态弹窗 3：知识库文档编辑 -->
+<div class="hm-modal" id="m-doc">
+  <div class="hm-sheet">
+    <div class="hm-handle"></div>
+    <div class="hm-card-title" id="docModalTitle">编辑文档</div>
+    <label class="hm-label">文档名称</label>
+    <input class="hm-input" id="docNameInput" placeholder="例如：项目.md">
+    <label class="hm-label">Markdown 内容</label>
+    <textarea class="hm-textarea" id="docContentInput" style="min-height:210px"></textarea>
+    <div class="row between" style="margin-top:14px">
+      <button class="btn btn-neutral" onclick="closeModals()">取消</button>
+      <button class="btn btn-primary" onclick="saveDoc()">保存文档</button>
+    </div>
+  </div>
+</div>
+
+<!-- 半模态弹窗 4：知识库 AI 录入 -->
+<div class="hm-modal" id="m-ai">
+  <div class="hm-sheet">
+    <div class="hm-handle"></div>
+    <div class="hm-card-title">AI 智能录入知识库</div>
+    <label class="hm-label">粘贴一段原始经历或长文本</label>
+    <textarea class="hm-textarea" id="aiIngestRaw">去年7月入职一家科技公司做数据分析，日常用 SQL 和 Python 做销售日报自动化，并搭建了用户留存分析看板，报表耗时减少了60%。</textarea>
+    <button class="btn btn-ai btn-sm" style="margin-top:10px" onclick="previewAiIngest()">✨ AI 转化为 Markdown</button>
+    <div id="aiIngestPrev" style="display:none;margin-top:12px">
+      <label class="hm-label">建议写入文档</label>
+      <select class="hm-select" id="aiTargetDoc"></select>
+      <label class="hm-label">Markdown 预览（可修改）</label>
+      <textarea class="hm-textarea" id="aiIngestMd"></textarea>
+      <div class="row between" style="margin-top:12px">
+        <button class="btn btn-neutral" onclick="closeModals()">取消</button>
+        <button class="btn btn-primary" onclick="confirmAiIngest()">确认写入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hm-toast" id="hmToast"></div>
+
+<script>
+// 预设双知识库隔离数据
+const INITIAL_DATA = {
+  owner: {
+    info: {
+      name: '陈明远', origin: '广东省深圳市', birth: '2003年5月',
+      school: '示例科技大学', phone: '13800001234', email: 'chenmy@example.com',
+      intent: '数据分析工程师', photo: ''
+    },
+    kb: [
+      { name: '基本信息.md', content: '# 基本信息\n- 姓名：陈明远\n- 籍贯：广东省深圳市\n- 出生年月：2003年5月\n- 毕业院校：示例科技大学\n- 手机：13800001234\n- 邮箱：chenmy@example.com' },
+      { name: '教育.md', content: '2021.09-2025.06        示例科技大学        GPA：3.4（专业前25%）\n主修课程：JAVA编程基础、数据库管理与应用、Hadoop大数据开发技术、概率论与数理统计、线性代数、Python数据分析与应用、机器学习、人工智能' },
+      { name: '工作经历.md', content: '2025.07-2026.07        某数智科技有限公司 · 数据分析开发工程师\n• 负责业务销售指标体系梳理，使用 SQL + Python 实现多源数据清洗与自动化日报调度，周报整理耗时降低 65%。\n• 搭建 Hive/ETL 数据分层任务，保障核心看板数据 T+1 准时产出。' },
+      { name: '技能.md', content: '• 大数据计算框架：熟悉 Hadoop (HDFS, MapReduce, YARN) 原理；熟悉 Hive HQL 进行数据查询与 ETL 开发；掌握 HBase 表结构设计。\n• 数据分析：熟练使用 Python (Pandas/NumPy/Matplotlib) 进行数据清洗、分析与可视化；掌握 SQL 基础查询与窗口函数。\n• 运维与工具：熟悉 Linux 常用命令及 Docker 容器部署；熟悉主流 AI Agent 调用与集成。' },
+      { name: '项目.md', content: '• 集成法律知识库的 AI 数字人交互系统：负责开源数字人 Docker 容器本地镜像部署与环境冲突解决；模块化设计统一 AI Agent 接口层，支持灵活接入主流大模型。\n• 药物相互作用预测模型优化：系统对比 CNN、GCN 等五种模型，融合注意力机制调优，关键预测指标提升至 98%。' },
+      { name: '荣誉.md', content: '• 2024-2025 学年 计算机学院 二等奖学金\n• 2024 年 省级数据分析技能竞赛 三等奖' }
+    ],
+    matches: [
+      { id: 1, req: '熟练使用 SQL 进行多表查询与业务指标统计', status: 'ok', ev: '依据：技能.md「掌握 SQL 基础查询与窗口函数」、工作经历.md' },
+      { id: 2, req: '熟悉 Python 数据分析（Pandas / NumPy）及自动化脚本', status: 'ok', ev: '依据：技能.md「熟练使用 Python (Pandas/NumPy/Matplotlib)」' },
+      { id: 3, req: '具备 Tableau / PowerBI 可视化看板经验', status: 'miss', ev: '知识库未检索到 BI 看板工具经验，你有这项技能吗？' },
+      { id: 4, req: '熟悉 Hadoop / Hive 等大数据处理工具', status: 'ok', ev: '依据：技能.md「熟悉 Hive HQL 进行数据查询与 ETL 开发」' }
+    ],
+    sections: {
+      edu: {
+        title: '教育背景', mode: 'ai',
+        orig: '2021.09-2025.06 示例科技大学 GPA：3.4（专业前25%）\n主修课程：JAVA编程基础、数据库管理与应用、Hadoop大数据开发技术、概率论与数理统计、Python数据分析与应用、机器学习',
+        ai: '2021.09-2025.06        示例科技大学        数据科学与大数据技术（本科）        GPA：3.4（专业前25%）\n主修课程：JAVA编程基础、数据库管理与应用、Hadoop大数据开发技术、概率论与数理统计、线性代数、Python数据分析与应用、机器学习、人工智能、数据采集与网络爬虫、操作系统'
+      },
+      work: {
+        title: '工作经历', mode: 'ai',
+        orig: '2025.07-2026.07 某数智科技有限公司 数据分析开发工程师\n负责销售指标整理和日报脚本，做过Hive ETL任务。',
+        ai: '2025.07-2026.07        某数智科技有限公司 · 数据分析开发工程师\n• 负责核心业务销售指标体系梳理，基于 SQL 窗口函数与 Python(Pandas) 构建多源数据清洗及自动化日报调度脚本，周报整理耗时降低 65%。\n• 搭建并维护 Hive 数仓分层与每日 ETL 定时任务，排查数据倾斜与空值异常，保障核心经营看板 T+1 准时稳定产出。\n• 配合业务团队完成用户留存漏斗与活动转化复盘分析，输出多份专题数据洞察报告直接支撑运营策略迭代。'
+      },
+      skill: {
+        title: '核心技能', mode: 'ai',
+        orig: '熟悉Hadoop、Hive、HBase；熟练Python(Pandas/NumPy/Matplotlib)与SQL；了解Linux、Docker与AI Agent调用。',
+        ai: '• 大数据计算框架：熟悉 Hadoop（HDFS、MapReduce、YARN）核心原理及集群部署；熟悉 Hive，能熟练使用 HQL 进行数据查询与 ETL 开发；掌握 HBase 表结构设计与基于 RowKey 的实时读写应用。\n• 数据分析与建模：熟练使用 Python（Pandas / NumPy / Matplotlib）完成数据清洗、统计分析与可视化；熟悉完整数据分析闭环（采集→清洗→建模→结论输出）；精通 SQL 多表关联、分组聚合与窗口函数。\n• 运维与 AI 工程：熟悉 Linux 常用排障指令（进程管理、日志检索）；掌握 Docker 容器镜像构建与部署；熟悉主流大模型 API 与 AI Agent 接口集成调用。'
+      },
+      project: {
+        title: '项目经历', mode: 'ai',
+        orig: '1. 实验室法律知识库数字人项目，做了docker部署和AI接口层。\n2. 对比CNN、GCN等五种模型做药物相互作用预测，指标98%。',
+        ai: '• 集成法律知识库的 AI 数字人交互系统（实验室主导）：负责开源数字人 Docker 容器本地镜像构建与环境依赖冲突排查；通过模块化设计抽象统一 AI Agent 接口层，支持热插拔接入 GPT、智谱、通义等主流大模型，实现法律问答流程自动化闭环。\n• 基于多架构融合的药物相互作用预测研究：系统性对比 CNN、GCN 等五种神经网络模型在图结构特征下的表现，最终选定最优骨干网络融合注意力机制进行超参调优，将关键预测准确率指标提升至 98%。'
+      },
+      honor: {
+        title: '荣誉奖项', mode: 'ai',
+        orig: '2024-2025学年计算机学院二等奖学金；2024年省级数据分析技能竞赛三等奖。',
+        ai: '• 2024-2025 学年 示例科技大学计算机学院 二等奖学金\n• 2024 年 省级数据分析技能竞赛本科组 三等奖'
+      }
+    },
+    records: [
+      { code: 'K7Q2', company: '星河科技有限公司', job: '数据分析工程师', date: '2026-12-12' },
+      { code: 'P3M8', company: '蓝海数据智能', job: '大数据开发工程师', date: '2026-12-11' }
+    ]
+  },
+  demo: {
+    info: {
+      name: '林知远', origin: '江苏省南京市', birth: '2003年8月',
+      school: '示例理工学院', phone: '13900008888', email: 'linzy@demo.example',
+      intent: '数据分析工程师', photo: ''
+    },
+    kb: [
+      { name: '基本信息.md', content: '# 基本信息（演示人物）\n- 姓名：林知远\n- 毕业院校：示例理工学院\n- 邮箱：linzy@demo.example' },
+      { name: '工作经历.md', content: '2025.06-2026.06  示例云科技有限公司 · 数据分析专员\n- 负责电商复购率监控与 SQL 报表开发' },
+      { name: '技能.md', content: '- 熟悉 Python 数据处理与 SQL 统计查询\n- 了解常见可视化图表制作' },
+      { name: '项目.md', content: '- 校园二手交易平台用户行为分析看板' }
+    ],
+    matches: [
+      { id: 1, req: '熟练使用 SQL 进行业务数据分析', status: 'ok', ev: '依据：工作经历.md「SQL 报表开发」' },
+      { id: 2, req: '具备 Tableau / PowerBI 可视化看板经验', status: 'miss', ev: '演示知识库未找到对应工具描述' }
+    ],
+    sections: {
+      edu: {
+        title: '教育背景', mode: 'ai',
+        orig: '2021.09-2025.06 示例理工学院 统计学',
+        ai: '2021.09-2025.06        示例理工学院        应用统计学（本科）        GPA：3.5 / 4.0\n主修课程：概率论与数理统计、应用回归分析、多元统计分析、SQL 数据库原理、Python 数据分析、时间序列预测、商业智能可视化'
+      },
+      work: {
+        title: '工作经历', mode: 'ai',
+        orig: '2025.06-2026.06 示例云科技 数据分析专员',
+        ai: '2025.06-2026.06        示例云科技有限公司 · 数据分析专员\n• 负责核心电商业务用户留存与复购率指标监控，通过 SQL 编写多维聚合脚本输出日常经营分析报表。\n• 主导营销活动转化漏斗拆解，协助产品与运营定位新客首单流失节点并跟进 A/B 实验验证，带动次月留存提升 3.8%。\n• 使用 Python 自动完成周期性数据清洗与异常波动告警推送，减少团队 40% 手工核对工时。'
+      },
+      skill: {
+        title: '核心技能', mode: 'ai',
+        orig: 'Python、SQL、数据可视化',
+        ai: '• 数据分析基础：熟练使用 SQL 进行复杂多表联查、窗口函数计算与指标口径拆解；掌握统计学假设检验与回归分析方法。\n• 编程与数据处理：熟练使用 Python（Pandas / NumPy / Matplotlib）进行数据清洗、自动化脚本编写与图表绘制。\n• 业务与可视化：具备清晰的数据故事化表达能力，能够独立搭建业务监控指标体系并输出可落地的运营复盘建议。'
+      },
+      project: {
+        title: '项目经历', mode: 'ai',
+        orig: '校园二手平台用户行为分析',
+        ai: '• 校园二手交易平台用户行为看板（核心负责人）：清洗 50 万+ 条用户浏览、收藏及下单日志，构建 AARRR 转化漏斗指标体系，识别出商品详情页跳出率高的关键诱因并输出改版建议。\n• 电商商品评论情感倾向与热词挖掘：基于 Python 分词与 TF-IDF 提取高赞与差评特征关键词，为选品与售后质量改进提供量化依据。'
+      },
+      honor: {
+        title: '荣誉奖项', mode: 'ai',
+        orig: '校级优秀毕业生',
+        ai: '• 2025 届 示例理工学院 校级优秀毕业生\n• 2024 年 全国大学生统计建模大赛 省级二等奖'
+      }
+    },
+    records: []
+  }
+};
+
+// 深拷贝运行状态
+const state = {
+  role: 'owner',
+  loggedIn: false,
+  page: 'login',
+  step: 1,
+  inlineEdit: false,
+  currentCode: 'K7Q2',
+  editingSecKey: null,
+  editingDocIdx: null,
+  supplyMatchId: null,
+  thumbs: [],
+  data: {
+    owner: JSON.parse(JSON.stringify(INITIAL_DATA.owner)),
+    demo: JSON.parse(JSON.stringify(INITIAL_DATA.demo))
+  }
+};
+
+function cur(){ return state.data[state.role]; }
+function $(id){ return document.getElementById(id); }
+
+function toast(msg){
+  const t = $('hmToast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(()=>t.classList.remove('on'), 2400);
+}
+
+// 顶部调试切换
+function switchRole(r){
+  state.role = r;
+  document.querySelectorAll('#roleSeg button').forEach((b,i)=>{
+    b.classList.toggle('on', (i===0 && r==='owner') || (i===1 && r==='demo'));
+  });
+  if(!state.loggedIn){
+    loginAs(r);
+  }else{
+    applyRoleUI();
+    if(state.page === 'records' && r === 'demo') showPage('forbidden');
+    else{
+      renderAll();
+      if(state.page === 'preview') setTimeout(()=>{ fitPaper(); autoLayoutPaper(); }, 30);
+    }
+  }
+  toast(r === 'demo' ? '已切换至【演示密钥(扫码)】模式' : '已切换至【本人密钥】模式');
+}
+
+function setViewport(mode){
+  const shell = $('appShell');
+  shell.classList.toggle('phone-mode', mode === 'phone');
+  document.querySelectorAll('#viewSeg button').forEach((b,i)=>{
+    b.classList.toggle('on', (i===0 && mode==='wide') || (i===1 && mode==='phone'));
+  });
+  setTimeout(fitPaper, 60);
+}
+
+// 登录 / 退出
+function login(){
+  const v = $('keyInput').value.trim().toLowerCase();
+  if(!v){ $('keyErr').style.display = 'block'; return; }
+  $('keyErr').style.display = 'none';
+  loginAs(v === 'demo' ? 'demo' : 'owner');
+}
+function loginAs(r){
+  state.role = r;
+  state.loggedIn = true;
+  document.querySelectorAll('#roleSeg button').forEach((b,i)=>{
+    b.classList.toggle('on', (i===0 && r==='owner') || (i===1 && r==='demo'));
+  });
+  applyRoleUI();
+  showPage('wizard');
+}
+function applyRoleUI(){
+  $('hmHeader').style.display = 'flex';
+  $('hmTabbar').style.display = 'flex';
+  const tag = $('kbTag');
+  tag.textContent = state.role === 'demo' ? '演示知识库' : '我的知识库';
+  tag.classList.toggle('demo', state.role === 'demo');
+  $('navRec').style.display = state.role === 'demo' ? 'none' : 'flex';
+  $('rFootCode').style.display = state.role === 'demo' ? 'none' : 'inline';
+}
+function logout(){
+  state.loggedIn = false;
+  $('hmHeader').style.display = 'none';
+  $('hmTabbar').style.display = 'none';
+  showPage('login');
+}
+
+// 页面切换
+function showPage(p){
+  if(p === 'records' && state.role === 'demo') p = 'forbidden';
+  state.page = p;
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('on'));
+  $('p-' + p).classList.add('on');
+  document.querySelectorAll('.hm-tab').forEach(a=>a.classList.toggle('on', a.dataset.p === p));
+  renderAll();
+  if(p === 'preview') setTimeout(()=>{ fitPaper(); autoLayoutPaper(); }, 30);
+}
+function openPreview(){
+  showPage('preview');
+}
+
+// 向导步骤
+function goStep(n){
+  state.step = n;
+  document.querySelectorAll('.wz').forEach(el=>el.style.display='none');
+  $('wz'+n).style.display = 'block';
+  document.querySelectorAll('#stepBar .hm-step').forEach((s,i)=>{
+    s.classList.toggle('on', i+1 === n);
+    s.classList.toggle('done', i+1 < n);
+  });
+  if(n === 3) renderMatches();
+  if(n === 4) renderOptimize();
+}
+
+function addSampleImg(){
+  if(state.thumbs.length >= 3){ toast('最多上传 3 张招聘图片'); return; }
+  const svg = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="200"><rect width="160" height="200" fill="#eef4ff"/><rect x="14" y="16" width="132" height="22" rx="4" fill="#0A59F7"/><text x="24" y="31" fill="#fff" font-size="11" font-family="sans-serif">星河科技 · 校招/社招</text><text x="14" y="60" fill="#222" font-size="11" font-family="sans-serif">岗位：数据分析工程师</text><text x="14" y="80" fill="#555" font-size="10" font-family="sans-serif">1. 熟练使用 SQL / Python</text><text x="14" y="96" fill="#555" font-size="10" font-family="sans-serif">2. 熟悉 Hive / 大数据</text><text x="14" y="112" fill="#555" font-size="10" font-family="sans-serif">3. 有 PowerBI 经验优先</text></svg>'
+  );
+  state.thumbs.push(svg);
+  renderThumbs();
+}
+function onPickFiles(input){
+  const files = Array.from(input.files || []);
+  for(const f of files){
+    if(state.thumbs.length >= 3) break;
+    const reader = new FileReader();
+    reader.onload = e => { state.thumbs.push(e.target.result); renderThumbs(); };
+    reader.readAsDataURL(f);
+  }
+  input.value = '';
+}
+function renderThumbs(){
+  $('thumbs').innerHTML = state.thumbs.map((src,i)=>
+    `<div class="thumb-item"><img src="${src}" alt="JD"><button class="thumb-del" onclick="delThumb(${i})">×</button></div>`
+  ).join('');
+}
+function delThumb(i){ state.thumbs.splice(i,1); renderThumbs(); }
+function analyzeJD(){
+  if(state.thumbs.length === 0) addSampleImg();
+  const manual = $('jobInput').value.trim();
+  if(manual){
+    cur().info.intent = manual;
+    $('selectedJobInput').value = manual;
+  }
+  goStep(2);
+  toast('已识别招聘需求与候选岗位');
+}
+function pickJob(el, name){
+  document.querySelectorAll('#jobChips .chip').forEach(c=>c.classList.remove('on'));
+  el.classList.add('on');
+  $('selectedJobInput').value = name;
+  cur().info.intent = name;
+}
+function syncJobTitle(val){ cur().info.intent = val.trim() || '数据分析工程师'; }
+
+// Step 3 匹配与补充
+function renderMatches(){
+  const list = cur().matches;
+  $('matchList').innerHTML = list.map(m=>{
+    const cls = m.status === 'ok' ? '' : (m.status === 'skip' ? 'skip' : 'miss');
+    const bCls = m.status === 'ok' ? 'badge-ok' : (m.status === 'skip' ? 'badge-skip' : 'badge-miss');
+    const bTxt = m.status === 'ok' ? '已匹配' : (m.status === 'skip' ? '已跳过' : '知识库缺失');
+    const actions = m.status === 'miss'
+      ? `<div class="row" style="margin-top:8px">
+           <button class="btn btn-neutral btn-sm" onclick="skipMatch(${m.id})">没有，跳过</button>
+           <button class="btn btn-primary btn-sm" onclick="openSupply(${m.id})">有，补充写入知识库</button>
+         </div>` : '';
+    return `<div class="match-item ${cls}">
+      <div class="match-hd"><span>${m.req}</span><span class="badge ${bCls}">${bTxt}</span></div>
+      <div class="match-ev">${m.ev}</div>${actions}
+    </div>`;
+  }).join('');
+}
+function skipMatch(id){
+  const m = cur().matches.find(x=>x.id===id);
+  if(m){ m.status = 'skip'; m.ev = '已确认没有此经验，绝不写入简历'; renderMatches(); }
+}
+function openSupply(id){
+  state.supplyMatchId = id;
+  const m = cur().matches.find(x=>x.id===id);
+  $('supTitle').textContent = '补充经验：' + (m ? m.req : '');
+  $('supPreviewBox').style.display = 'none';
+  openModal('m-supply');
+}
+function genSupplyMd(){
+  const raw = $('supRaw').value.trim();
+  $('supMd').value = '- 熟悉 PowerBI 数据看板搭建，具备约半年销售数据可视化分析经验（' + (raw ? '已核实' : '') + '）';
+  $('supPreviewBox').style.display = 'block';
+}
+function confirmSupply(){
+  const md = $('supMd').value.trim();
+  const skillDoc = cur().kb.find(d=>d.name.includes('技能')) || cur().kb[0];
+  if(skillDoc && md) skillDoc.content += '\n' + md;
+  const m = cur().matches.find(x=>x.id===state.supplyMatchId);
+  if(m){ m.status = 'ok'; m.ev = '已写入知识库「' + skillDoc.name + '」'; }
+  cur().sections.skill.ai += '\n• BI 可视化：熟悉 PowerBI 销售看板搭建与转化漏斗分析。';
+  closeModals();
+  renderMatches();
+  toast('已写入知识库，并同步用于匹配');
+}
+
+// Step 4 板块优化
+function renderOptimize(){
+  const info = cur().info;
+  $('optInfoCard').innerHTML = `
+    <div class="hm-card-hd">
+      <span class="hm-card-title">个人信息 <span class="hm-muted">（只读 · 原样读取）</span></span>
+      <label class="btn btn-soft btn-sm" style="cursor:pointer">更换证件照<input type="file" accept="image/*" style="display:none" onchange="onPickPhoto(this)"></label>
+    </div>
+    <div class="hm-sub">姓名：${info.name} ｜ 手机：${info.phone} ｜ 邮箱：${info.email}</div>
+    <div class="hm-sub" style="margin-top:4px">求职意向：<b style="color:var(--hm-blue)">${info.intent}</b>（不包含公司名）</div>
+  `;
+  const keys = ['edu','work','skill','project','honor'];
+  $('optSections').innerHTML = keys.map(k=>{
+    const s = cur().sections[k];
+    const usedText = s.mode === 'orig' ? s.orig : (s.mode === 'manual' ? s.manual : s.ai);
+    return `<div class="hm-card">
+      <div class="hm-card-hd">
+        <span class="hm-card-title">${s.title}</span>
+        <span class="badge ${s.mode==='orig'?'badge-skip':'badge-ok'}">${s.mode==='orig'?'使用原文':(s.mode==='manual'?'已人工修改':'已采纳 AI')}</span>
+      </div>
+      <div class="diff-grid">
+        <div class="diff-box"><span class="diff-tag">知识库原文</span>\n${esc(s.orig)}</div>
+        <div class="diff-box ai"><span class="diff-tag">当前采用内容</span>\n${esc(usedText)}</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm ${s.mode==='ai'?'btn-primary':'btn-neutral'}" onclick="setSecMode('${k}','ai')">采纳建议</button>
+        <button class="btn btn-sm ${s.mode==='orig'?'btn-primary':'btn-neutral'}" onclick="setSecMode('${k}','orig')">不采纳(原文)</button>
+        <button class="btn btn-sm btn-soft" onclick="openSecEdit('${k}')">人工修改</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function setSecMode(k, mode){ cur().sections[k].mode = mode; renderOptimize(); }
+function esc(t){ return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// 渲染简历纸面 & 直接人工修改
+function getSecVal(k){
+  const s = cur().sections[k];
+  if(s.mode === 'orig') return s.orig;
+  if(s.mode === 'manual' && s.manual !== undefined) return s.manual;
+  return s.ai;
+}
+function icoSvg(d){ return `<span class="r-info-ico"><svg viewBox="0 0 16 16"><path d="${d}"/></svg></span>`; }
+function renderPaper(){
+  const info = cur().info;
+  const photoHtml = info.photo
+    ? `<img src="${info.photo}" alt="证件照">`
+    : `<svg viewBox="0 0 80 100" width="80" height="100"><circle cx="40" cy="36" r="18" fill="#FFF" opacity=".92"/><path d="M12 96c2-20 14-30 28-30s26 10 28 30z" fill="#FFF" opacity=".92"/></svg>`;
+
+  $('rBodyInfo').innerHTML = `
+    <div class="r-info-grid">
+      <div class="r-info-item">${icoSvg('M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-5 6a5 5 0 0 1 10 0H3z')}<span>姓 名：${esc(info.name)}</span></div>
+      <div class="r-info-item">${icoSvg('M8 1a5 5 0 0 0-5 5c0 3.5 5 9 5 9s5-5.5 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z')}<span>籍 贯：${esc(info.origin)}</span></div>
+      <div class="r-photo">${photoHtml}</div>
+      <div class="r-info-item">${icoSvg('M3 2v1H2a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-1V2h-2v1H5V2H3zm0 4h10v6H3V6z')}<span>出生年月：${esc(info.birth)}</span></div>
+      <div class="r-info-item">${icoSvg('M8 2L1 5.5 8 9l7-3.5L8 2zm-5 5.5v3.8L8 14l5-2.7V7.5L8 10 3 7.5z')}<span>毕业院校：${esc(info.school)}</span></div>
+      <div class="r-info-item">${icoSvg('M3 2h3l1 3-1.5 1a8 8 0 0 0 4.5 4.5L11 9l3 1v3c-6 1-11-4-11-11z')}<span>手机号码：${esc(info.phone)}</span></div>
+      <div class="r-info-item">${icoSvg('M2 3h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm0 2l6 4 6-4v7H2V5z')}<span>邮 箱：${esc(info.email)}</span></div>
+      <div class="r-info-item" style="grid-column:1/3">${icoSvg('M6 2h4l1 2h3v9H2V4h3l1-2z')}<span>求职意向：<b>${esc(info.intent)}</b></span></div>
+    </div>`;
+
+  $('rBodyEdu').textContent = getSecVal('edu');
+  $('rBodyWork').textContent = getSecVal('work');
+  $('rBodySkill').textContent = getSecVal('skill');
+  $('rBodyProject').textContent = getSecVal('project');
+  $('rBodyHonor').textContent = getSecVal('honor');
+  $('rFootCode').textContent = 'No.' + state.currentCode;
+}
+
+function onPaperSecClick(e, secKey){
+  if(state.inlineEdit && secKey !== 'info') return; // 纸面直改开启时直接让光标落入编辑
+  openSecEdit(secKey);
+}
+
+function toggleInlineEdit(){
+  state.inlineEdit = !state.inlineEdit;
+  $('inlineSwitch').classList.toggle('on', state.inlineEdit);
+  $('resumePaper').classList.toggle('inline-editing', state.inlineEdit);
+  const map = { edu:'rBodyEdu', work:'rBodyWork', skill:'rBodySkill', project:'rBodyProject', honor:'rBodyHonor' };
+  Object.entries(map).forEach(([k, id])=>{
+    const el = $(id);
+    el.contentEditable = state.inlineEdit ? 'true' : 'false';
+    el.oninput = () => {
+      cur().sections[k].mode = 'manual';
+      cur().sections[k].manual = el.innerText;
+      checkOverflow();
+    };
+  });
+  toast(state.inlineEdit ? '已开启「纸面直改」，请直接在纸面文字处点按修改' : '已关闭纸面直改（仍可点击板块弹窗精修）');
+}
+
+function openSecEdit(secKey){
+  state.editingSecKey = secKey;
+  if(secKey === 'info'){
+    $('secEditTitle').textContent = '编辑个人信息（不经过 AI）';
+    $('secEditInfoForm').style.display = 'block';
+    $('secEditTextForm').style.display = 'none';
+    const info = cur().info;
+    $('fName').value = info.name;
+    $('fOrigin').value = info.origin;
+    $('fBirth').value = info.birth;
+    $('fSchool').value = info.school;
+    $('fPhone').value = info.phone;
+    $('fEmail').value = info.email;
+    $('fIntent').value = info.intent;
+  }else{
+    const s = cur().sections[secKey];
+    $('secEditTitle').textContent = '人工修改 · ' + s.title;
+    $('secEditInfoForm').style.display = 'none';
+    $('secEditTextForm').style.display = 'block';
+    $('secEditArea').value = getSecVal(secKey);
+  }
+  openModal('m-sec-edit');
+}
+function saveSecEdit(){
+  const k = state.editingSecKey;
+  if(k === 'info'){
+    const info = cur().info;
+    info.name = $('fName').value.trim() || info.name;
+    info.origin = $('fOrigin').value.trim();
+    info.birth = $('fBirth').value.trim();
+    info.school = $('fSchool').value.trim();
+    info.phone = $('fPhone').value.trim();
+    info.email = $('fEmail').value.trim();
+    info.intent = $('fIntent').value.trim() || info.intent;
+  }else{
+    cur().sections[k].mode = 'manual';
+    cur().sections[k].manual = $('secEditArea').value;
+  }
+  closeModals();
+  renderAll();
+  checkOverflow();
+  toast('修改已应用到一页简历预览');
+}
+function aiPolishEditor(){
+  let v = $('secEditArea').value.trim();
+  if(!v) return;
+  if(!v.includes('•')) v = v.split('\n').filter(Boolean).map(l=>'• ' + l.replace(/^[-•]\s*/,'')).join('\n');
+  $('secEditArea').value = v + '\n• 量化成效：聚焦业务核心指标提升与系统稳定性保障。';
+  toast('已完成 AI 润色，请确认或微调后保存');
+}
+function aiTrimEditor(){
+  const lines = $('secEditArea').value.split('\n').filter(Boolean);
+  if(lines.length > 1) lines.pop();
+  $('secEditArea').value = lines.join('\n');
+  toast('已精简一条次要描述');
+}
+function onPickPhoto(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = e => { cur().info.photo = e.target.result; renderAll(); toast('证件照已更新'); };
+  r.readAsDataURL(f);
+}
+
+// 真实一页 A4 缩放与超页检测
+function fitPaper(){
+  const stage = $('paperStage');
+  if(!stage || stage.offsetParent === null) return;
+  const availW = stage.clientWidth - 28;
+  const scale = Math.min(1, availW / 794);
+  const box = $('paperScaleBox');
+  box.style.transform = `scale(${scale})`;
+  box.style.width = '794px';
+  box.style.height = (1123 * scale) + 'px';
+  stage.style.height = (1123 * scale + 28) + 'px';
+}
+function applyLayoutVars(paper, cfg){
+  paper.style.setProperty('--r-fs', cfg.fs.toFixed(2) + 'px');
+  paper.style.setProperty('--r-lh', cfg.lh.toFixed(2));
+  paper.style.setProperty('--r-sec-mt', cfg.mt.toFixed(1) + 'px');
+  paper.style.setProperty('--r-body-py', cfg.py.toFixed(1) + 'px');
+}
+function lerpCfg(a, b, t){
+  return {
+    fs: a.fs + (b.fs - a.fs) * t,
+    lh: a.lh + (b.lh - a.lh) * t,
+    mt: a.mt + (b.mt - a.mt) * t,
+    py: a.py + (b.py - a.py) * t
+  };
+}
+function measurePaperBottom(){
+  const paper = $('resumePaper');
+  const secs = paper.querySelectorAll('.r-sec');
+  const lastSec = secs[secs.length - 1];
+  return lastSec ? (lastSec.offsetTop + lastSec.offsetHeight) : 0;
+}
+function autoLayoutPaper(){
+  const paper = $('resumePaper');
+  if(!paper || paper.offsetParent === null) return;
+  const STD = { fs: 13.8, lh: 1.66, mt: 13, py: 7 };
+  const MAX = { fs: 14.6, lh: 1.84, mt: 22, py: 10.5 };
+  const MIN = { fs: 12.6, lh: 1.48, mt: 8, py: 5 };
+  const MAX_CONTENT_Y = 1072; // 页脚顶边约 1086px，保留安全间距
+
+  applyLayoutVars(paper, STD);
+  let bottom = measurePaperBottom();
+
+  if(bottom < 1054){
+    // 留白时自动在舒适范围内舒展铺满
+    let chosen = STD;
+    for(let i = 1; i <= 14; i++){
+      const cfg = lerpCfg(STD, MAX, i / 14);
+      applyLayoutVars(paper, cfg);
+      const b = measurePaperBottom();
+      if(b <= 1068) chosen = cfg;
+      else break;
+    }
+    applyLayoutVars(paper, chosen);
+    bottom = measurePaperBottom();
+  }else if(bottom > MAX_CONTENT_Y){
+    // 微超时自动在可读范围内收紧至一页内
+    let chosen = MIN;
+    for(let i = 1; i <= 14; i++){
+      const cfg = lerpCfg(STD, MIN, i / 14);
+      applyLayoutVars(paper, cfg);
+      const b = measurePaperBottom();
+      if(b <= MAX_CONTENT_Y){ chosen = cfg; break; }
+    }
+    applyLayoutVars(paper, chosen);
+    bottom = measurePaperBottom();
+  }
+
+  updateOverflowStatus(bottom, MAX_CONTENT_Y);
+}
+function checkOverflow(){
+  autoLayoutPaper();
+}
+function updateOverflowStatus(usedBottom, maxContentY){
+  const bar = $('pvStatus');
+  const txt = $('pvStatusText');
+  const btnUnder = $('btnSimUnder');
+  const btnOver = $('btnSimOver');
+  const btnExpand = $('btnAiExpand');
+  const btnShrink = $('btnAiShrink');
+  const pct = Math.round(usedBottom / maxContentY * 100);
+
+  if(usedBottom > maxContentY){
+    const overLines = Math.max(1, Math.ceil((usedBottom - maxContentY) / 20));
+    bar.className = 'pv-status over';
+    txt.textContent = `⚠️ 内容超出一页约 ${overLines} 行（占用 ${pct}%），导出将跨页`;
+    btnUnder.style.display = 'none';
+    btnOver.style.display = 'none';
+    btnExpand.style.display = 'none';
+    btnShrink.style.display = 'inline-flex';
+  }else if(usedBottom < 945){
+    bar.className = 'pv-status under';
+    txt.textContent = `📐 当前内容偏少（版面填充 ${pct}%），底部留白较多`;
+    btnUnder.style.display = 'none';
+    btnOver.style.display = 'inline-flex';
+    btnExpand.style.display = 'inline-flex';
+    btnShrink.style.display = 'none';
+  }else{
+    bar.className = 'pv-status ok';
+    txt.textContent = `✅ 一页 A4 已饱满排满（版面填充 ${pct}%）`;
+    btnUnder.style.display = 'inline-flex';
+    btnOver.style.display = 'inline-flex';
+    btnExpand.style.display = 'none';
+    btnShrink.style.display = 'none';
+  }
+}
+function simulateUnderflow(){
+  ['work','skill','project'].forEach(k=>{ cur().sections[k].mode = 'orig'; });
+  renderPaper();
+  autoLayoutPaper();
+  toast('已模拟内容偏少留白状态，可点「AI 充实排满」体验');
+}
+function aiExpandOnePage(){
+  ['edu','work','skill','project','honor'].forEach(k=>{ cur().sections[k].mode = 'ai'; });
+  renderPaper();
+  autoLayoutPaper();
+  toast('✨ AI 已基于知识库展开详情，一页 A4 已饱满排满');
+}
+function simulateOverflow(){
+  cur().sections.project.mode = 'manual';
+  const extras = [
+    '• 补充项目模块 A：完成多渠道日志埋点清洗与用户画像标签体系落地，支撑精细化运营策略与复购转化提升。',
+    '• 补充项目模块 B：主导接口响应性能排查，优化 SQL 索引与 Hive 分区策略，将核心查询耗时从 3.2s 降至 0.4s。',
+    '• 补充项目模块 C：搭建自动化数据质量巡检脚本，异常告警覆盖率达 99%，保障大促期间零漏报。',
+    '• 补充项目模块 D：联动产品与研发团队制定埋点规范文档，推动 A/B 实验评估流程标准化上线。',
+    '• 补充项目模块 E：输出周度业务漏斗复盘报告与高价值客群洞察，助力季度留存率提升 4.2%。',
+    '• 补充项目模块 F：沉淀常用指标口径词典与 SQL 模板库，团队新人上手效率提升 50%。'
+  ];
+  const paper = $('resumePaper');
+  applyLayoutVars(paper, { fs: 12.6, lh: 1.48, mt: 8, py: 5 });
+  let idx = 0;
+  while(idx < 24){
+    const line = extras[idx % extras.length];
+    cur().sections.project.manual = getSecVal('project') + '\n' + line;
+    renderPaper();
+    if(measurePaperBottom() > 1105) break;
+    idx++;
+  }
+  autoLayoutPaper();
+  toast('已模拟超页状态，可点击「AI 精简至一页」体验');
+}
+function aiShrinkOnePage(){
+  ['edu','work','skill','project','honor'].forEach(k=>{ cur().sections[k].mode = 'ai'; });
+  renderPaper();
+  autoLayoutPaper();
+  toast('✨ AI 已精简冗余表述，排版恢复至一页 A4 饱满状态');
+}
+
+function exportPdf(){
+  const info = cur().info;
+  const company = ($('companyInput') && $('companyInput').value.trim()) || '星河科技有限公司';
+  const oldTitle = document.title;
+  document.title = `${info.name}_${info.intent}_${company}`;
+  if(state.role === 'owner'){
+    const code = state.currentCode;
+    const exists = cur().records.find(r=>r.code===code);
+    if(!exists){
+      cur().records.unshift({ code, company, job: info.intent, date: '2026-12-12' });
+    }
+    toast(`已记录投递编号 No.${code}，即将打开打印（文件名：${document.title}.pdf）`);
+  }else{
+    toast(`即将导出：${info.name}_${info.intent}.pdf`);
+  }
+  setTimeout(()=>{ window.print(); document.title = oldTitle; }, 350);
+}
+
+// 知识库管理
+function renderKb(){
+  $('kbTitle').textContent = state.role === 'demo' ? '演示知识库文档' : '我的知识库文档';
+  $('kbDocList').innerHTML = cur().kb.map((d,i)=>`
+    <div class="hm-list-item">
+      <div><b>📄 ${esc(d.name)}</b><div class="hm-muted">${esc(d.content.split('\n')[0].slice(0,38))}…</div></div>
+      <div class="row">
+        <button class="btn btn-soft btn-sm" onclick="openDocEditor(${i})">编辑</button>
+        <button class="btn btn-danger-soft btn-sm" onclick="delDoc(${i})">删除</button>
+      </div>
+    </div>
+  `).join('');
+}
+function openDocEditor(idx){
+  state.editingDocIdx = idx;
+  if(idx === null){
+    $('docModalTitle').textContent = '新建知识库文档';
+    $('docNameInput').value = '新经验.md';
+    $('docContentInput').value = '# 标题\n- ';
+  }else{
+    const d = cur().kb[idx];
+    $('docModalTitle').textContent = '编辑文档';
+    $('docNameInput').value = d.name;
+    $('docContentInput').value = d.content;
+  }
+  openModal('m-doc');
+}
+function saveDoc(){
+  let name = $('docNameInput').value.trim() || '未命名.md';
+  if(!name.endsWith('.md')) name += '.md';
+  const content = $('docContentInput').value;
+  if(state.editingDocIdx === null) cur().kb.push({ name, content });
+  else cur().kb[state.editingDocIdx] = { name, content };
+  closeModals();
+  renderKb();
+  toast('文档已保存');
+}
+function delDoc(idx){
+  cur().kb.splice(idx, 1);
+  renderKb();
+  toast('已删除文档');
+}
+function openAiIngest(){
+  $('aiIngestPrev').style.display = 'none';
+  $('aiTargetDoc').innerHTML = cur().kb.map(d=>`<option value="${esc(d.name)}">${esc(d.name)}</option>`).join('') + '<option value="__new__">+ 新建文档.md</option>';
+  openModal('m-ai');
+}
+function previewAiIngest(){
+  $('aiIngestMd').value = '### 销售日报自动化与留存看板\n- 基于 SQL + Python 实现多源销售数据自动化调度，周报整理耗时降低 60%\n- 独立搭建用户留存分析看板，辅助业务定位流失环节';
+  $('aiIngestPrev').style.display = 'block';
+}
+function confirmAiIngest(){
+  const target = $('aiTargetDoc').value;
+  const md = $('aiIngestMd').value.trim();
+  if(target === '__new__'){
+    cur().kb.push({ name: '补充经验.md', content: md });
+  }else{
+    const doc = cur().kb.find(d=>d.name===target);
+    if(doc) doc.content += '\n\n' + md;
+  }
+  closeModals();
+  renderKb();
+  toast('已写入知识库');
+}
+
+// 投递记录
+function renderRecords(){
+  const q = ($('recSearch').value || '').trim().toLowerCase();
+  const list = cur().records.filter(r => !q || r.code.toLowerCase().includes(q) || r.company.toLowerCase().includes(q));
+  $('recList').innerHTML = list.length ? list.map(r=>`
+    <div class="hm-list-item">
+      <div><b>No.${esc(r.code)}</b> · ${esc(r.company)}<div class="hm-sub">${esc(r.job)} · ${esc(r.date)}</div></div>
+      <button class="btn btn-soft btn-sm" onclick="viewRecord('${r.code}','${esc(r.job)}')">查看简历</button>
+    </div>
+  `).join('') : '<p class="hm-muted" style="text-align:center;padding:24px">暂无匹配的投递记录</p>';
+}
+function viewRecord(code, job){
+  state.currentCode = code;
+  cur().info.intent = job;
+  openPreview();
+}
+
+// 弹窗公共逻辑
+function openModal(id){ $(id).classList.add('on'); }
+function closeModals(){ document.querySelectorAll('.hm-modal').forEach(m=>m.classList.remove('on')); }
+document.querySelectorAll('.hm-modal').forEach(m=>m.addEventListener('click', e=>{ if(e.target===m) closeModals(); }));
+
+function renderAll(){
+  renderMatches();
+  renderOptimize();
+  renderPaper();
+  renderKb();
+  renderRecords();
+}
+window.addEventListener('resize', fitPaper);
+renderAll();
+</script>
+</body>
+</html>
