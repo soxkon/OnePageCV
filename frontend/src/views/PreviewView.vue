@@ -532,13 +532,40 @@ async function exportPdf() {
 
   exporting.value = true
   const oldTitle = document.title
-  document.title = fileTitle
+  const restoreTitle = () => {
+    document.title = oldTitle
+  }
   try {
-    showToast(`即将导出：${fileTitle}.pdf`)
+    if (authState.role === 'owner') {
+      const code = ensureResumeCode(false)
+      const sectionsSnapshot = {}
+      for (const sec of bodySectionConfigs) {
+        sectionsSnapshot[sec.key] = getActiveSectionText(sec.key)
+      }
+      await apiFetch('/api/records', {
+        method: 'POST',
+        body: JSON.stringify({
+          code,
+          company,
+          job_title: job,
+          personal_info: wizardState.personalInfo,
+          photo: wizardState.photo || '',
+          sections: sectionsSnapshot,
+        }),
+      })
+      showToast(`已记录投递编号 No.${code}，即将导出：${fileTitle}.pdf`)
+    } else {
+      showToast(`即将导出：${fileTitle}.pdf`)
+    }
+    document.title = fileTitle
+    window.addEventListener('afterprint', restoreTitle, { once: true })
+    setTimeout(restoreTitle, 4000)
     await nextTick()
     window.print()
-  } finally {
+  } catch (err) {
     document.title = oldTitle
+    showToast(err.message || '导出保存失败')
+  } finally {
     exporting.value = false
   }
 }

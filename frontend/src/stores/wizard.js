@@ -102,6 +102,27 @@ export function ensureResumeCode(forceNew = false) {
   return code
 }
 
+export function restoreFromRecord(rec) {
+  if (!rec) return
+  wizardState.resumeCode = rec.code || ensureResumeCode(true)
+  wizardState.company = rec.company === '未填写公司' ? '' : (rec.company || '')
+  wizardState.selectedJob = rec.job_title || ''
+  if (rec.personal_info) {
+    wizardState.personalInfo = { ...defaultState().personalInfo, ...rec.personal_info }
+  }
+  if (rec.photo !== undefined) {
+    wizardState.photo = rec.photo || ''
+  }
+  const secSnapshot = rec.sections || {}
+  for (const k of Object.keys(wizardState.sections)) {
+    if (secSnapshot[k] !== undefined) {
+      wizardState.sections[k].mode = 'manual'
+      wizardState.sections[k].manual = secSnapshot[k]
+    }
+  }
+  saveWizardProgress()
+}
+
 export function getActiveSectionText(secKey) {
   const sec = wizardState.sections[secKey]
   if (!sec) return ''
