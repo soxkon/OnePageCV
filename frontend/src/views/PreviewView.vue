@@ -495,8 +495,14 @@ async function onPickPhoto(ev) {
   }
 }
 
-async function adjustLength(mode) {
+async function adjustLength(mode, { isAuto = false } = {}) {
   adjusting.value = true
+  if (isAuto) {
+    layoutStatus.text =
+      mode === 'shorten'
+        ? '✨ 检测到内容超出一页，AI 正在自动精简至一页...'
+        : '✨ 检测到版面留白，AI 正在基于知识库自动充实排满...'
+  }
   try {
     const sections = {}
     for (const sec of bodySectionConfigs) {
@@ -523,11 +529,30 @@ async function adjustLength(mode) {
     syncBodyDomFromState()
     await nextTick()
     autoLayoutPaper()
-    showToast(mode === 'shorten' ? '✨ AI 已精简篇幅至一页内' : '✨ AI 已基于知识库充实排满')
+    showToast(
+      mode === 'shorten'
+        ? (isAuto ? '✨ 已自动精简并适配为一页饱满排版' : '✨ AI 已精简篇幅至一页内')
+        : (isAuto ? '✨ 已自动充实并铺满一页 A4' : '✨ AI 已基于知识库充实排满')
+    )
   } catch (err) {
     showToast(err.message || '篇幅调整失败')
   } finally {
     adjusting.value = false
+  }
+}
+
+async function autoFitIfNeeded() {
+  if (!wizardState.autoFitPending) return
+  wizardState.autoFitPending = false
+  for (let round = 0; round < 2; round++) {
+    if (layoutStatus.cls === 'ok') break
+    if (layoutStatus.cls === 'over') {
+      await adjustLength('shorten', { isAuto: true })
+    } else if (layoutStatus.cls === 'under') {
+      await adjustLength('expand', { isAuto: true })
+    } else {
+      break
+    }
   }
 }
 
@@ -626,6 +651,7 @@ onMounted(async () => {
   fitPaper()
   autoLayoutPaper()
   window.addEventListener('resize', fitPaper)
+  await autoFitIfNeeded()
 })
 
 onBeforeUnmount(() => {

@@ -24,15 +24,15 @@ def _build_httpx_client(url: str) -> httpx.AsyncClient:
     """构建适配 Windows 系统代理与国内模型直连的异步 HTTP 客户端。"""
     host = (urlparse(url).hostname or "").lower()
     if any(host == d.lstrip(".") or host.endswith(d) for d in DIRECT_DOMAINS):
-        return httpx.AsyncClient(timeout=120.0, trust_env=False)
+        return httpx.AsyncClient(timeout=180.0, trust_env=False)
 
     proxies = urllib.request.getproxies()
     proxy_url = proxies.get("https") or proxies.get("http")
     if proxy_url:
         if proxy_url.startswith("https://127.0.0.1:") or proxy_url.startswith("https://localhost:"):
             proxy_url = "http://" + proxy_url[len("https://"):]
-        return httpx.AsyncClient(timeout=120.0, proxy=proxy_url, trust_env=False)
-    return httpx.AsyncClient(timeout=120.0, trust_env=False)
+        return httpx.AsyncClient(timeout=180.0, proxy=proxy_url, trust_env=False)
+    return httpx.AsyncClient(timeout=180.0, trust_env=False)
 
 
 async def chat_completion(
@@ -56,15 +56,20 @@ async def chat_completion(
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
     }
-    payload = {
+    payload: Dict[str, Any] = {
         "model": model,
         "messages": messages,
         "temperature": temperature,
     }
+    if "qwen3" in model.lower():
+        payload["enable_thinking"] = False
 
     try:
         async with _build_httpx_client(url) as client:
             resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code == 400 and "enable_thinking" in payload and "enable_thinking" in resp.text:
+                payload.pop("enable_thinking", None)
+                resp = await client.post(url, headers=headers, json=payload)
     except httpx.RequestError as exc:
         raise HTTPException(status_code=502, detail=f"大模型接口连接失败：{exc}")
 
@@ -340,9 +345,15 @@ async def optimize_resume_sections(
         "work（工作经历）、skill（核心技能）、project（项目经历）、edu（教育背景）。\n"
         "严格规范：\n"
         "1. 【严禁编造】所有学校、公司、时间、技术栈、项目和量化指标必须 100% 源自上方知识库，严禁杜撰不存在的经历，严禁出现“求职者确认没有”的内容，且绝不在简历正文中提及目标投递公司的名称。\n"
-        "2. 【一页 A4 饱满篇幅】在不编造的前提下，挑选与目标岗位最相关的核心项目与技能充分展开职责背景、技术方案与量化成果，使 4 个板块合起来刚好饱满铺满一页 A4（目标总字数约 700~880 字，避免过于简略留下大面积空白，也不要冗长超页）。\n"
-        "3. 【排版格式】每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 标题或 `**` Markdown 符号。\n"
-        '4. 只输出一个合法 JSON 对象：{"work": "...", "skill": "...", "project": "...", "edu": "..."}'
+        "2. 【板块职责边界与跨板块零重复铁律】\n"
+        "   - work（工作经历，约 95~145 字）：首行固定写 `公司名称 | 部门 | 职位 | 起止时间`（若知识库未写部门则写 `公司名称 | 职位 | 起止时间`），下方仅列 2~3 条部门级岗位职责概括；严禁出现具体项目名称、项目详细技术架构或照搬 project 中的项目专属量化数字！\n"
+        "   - skill（核心技能，约 190~250 字）：列 4~6 条分类技能点，按与目标岗位匹配度从高到低排序，只写技术栈掌握深度与工程能力边界，严禁重复项目名称或项目成果数字！\n"
+        "   - project（项目经历，约 380~470 字）：精选与目标岗位最相关的 2~3 个（版面需要撑满时可 3~4 个）核心项目，每个项目首行写 `项目名称 | 担任角色`，下方列 2~3 条 `• ` 要点（痛点背景 + 核心技术方案 + 量化成果）。\n"
+        "   - edu（教育背景，约 60~95 字）：时间、院校、专业（学历）及核心主修课程（1~2 行）。\n"
+        "   - 铁律：同一项目名、同一量化成果指标、同一事实在整份简历中只能出现一次，绝不各板块来回说两遍！\n"
+        "3. 【一页 A4 饱满篇幅】4 个板块合起来刚好饱满铺满一页 A4（目标总字数约 740~880 字），避免过于简略留下大片空白，也不要冗长超页。\n"
+        "4. 【排版格式】每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 标题或 `**` Markdown 符号。\n"
+        '5. 只输出一个合法 JSON 对象：{"work": "...", "skill": "...", "project": "...", "edu": "..."}'
     )
 
     reply = await chat_completion(
@@ -407,14 +418,14 @@ async def adjust_resume_length(
     if mode == "shorten":
         target_hint = (
             f"当前简历内容已占一页 A4 约 {current_percentage}%（已超出一页容量）。"
-            "请在不丢失核心项目、技术栈、时间线与关键量化指标的前提下，整体精简工作经历、核心技能、项目经历中的冗余修饰语，合并重复表达或聚焦与目标岗位最相关的 2~3 个核心项目，"
-            "使总字数缩减至约 720~840 字，恰好紧凑排进一页 A4（目标 93%~97% 饱满度）。"
+            "请在不丢失核心项目、技术栈、时间线与关键量化指标的前提下，按当前占比精准压缩冗余修饰语或精简次要项目条目（保持 work 简洁职责格式不变，不新增重复），"
+            "使总字数缩减至约 720~830 字，恰好紧凑排进一页 A4（目标 93%~97% 饱满度）。"
         )
     else:
         target_hint = (
             f"当前简历内容仅占一页 A4 约 {current_percentage}%（底部留白明显）。"
-            "请严格从【求职者全部真实知识库】中提取尚未充分展开的真实课程、项目细节、技术方法或职责成果，补充进对应板块，"
-            "使总字数达到约 740~880 字，从而饱满铺满一页 A4（目标 94%~98%）。严禁编造任何知识库中不存在的经历、公司或指标！"
+            "请严格从【求职者全部真实知识库】中提取尚未充分展开的真实项目细节、技术方案、技能边界或主修课程，补充进对应板块，"
+            "使总字数达到约 760~880 字，从而饱满铺满一页 A4（目标 94%~98%）。严禁编造任何知识库中不存在的经历、公司或指标！"
         )
 
     prompt = (
@@ -425,8 +436,9 @@ async def adjust_resume_length(
         f"【当前 4 大正文板块文本】\n{cur_json}\n\n"
         "严格要求：\n"
         "1. 绝不编造虚假数据或经历，绝不在正文中出现目标投递公司名。\n"
-        "2. 每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 或 `**` 等 Markdown 符号。\n"
-        '3. 只输出一个合法 JSON 对象：{"work": "...", "skill": "...", "project": "...", "edu": "..."}'
+        "2. 严格遵守跨板块零重复铁律：work 只保留公司/部门/职位/时间与 2~3 条职责概括（约 95~145 字），绝不搬运 project 中的项目名和成果数字；skill（约 190~250 字）不重复项目成果；project（约 380~470 字）保留精选核心项目；edu（约 60~95 字）放教育背景。\n"
+        "3. 每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 或 `**` 等 Markdown 符号。\n"
+        '4. 只输出一个合法 JSON 对象：{"work": "...", "skill": "...", "project": "...", "edu": "..."}'
     )
     reply = await chat_completion(
         messages=[

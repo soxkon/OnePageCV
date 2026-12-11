@@ -560,6 +560,7 @@ async function enterManualFromKb() {
         wizardState.sections[k].manual = raw
       }
     }
+    wizardState.autoFitPending = true
     wizardState.step = 4
     showToast('已载入知识库原文，可直接人工修改或一键优化')
   } catch (err) {
@@ -715,6 +716,7 @@ async function runOptimize() {
         wizardState.sections[k].mode = 'ai'
       }
     }
+    wizardState.autoFitPending = true
     wizardState.step = 4
     showToast('已生成 5 大板块优化方案')
   } catch (err) {

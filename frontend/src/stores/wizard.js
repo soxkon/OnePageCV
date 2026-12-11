@@ -29,6 +29,7 @@ function defaultState() {
       edu: { title: '教育背景', orig: '', ai: '', manual: '', mode: 'ai' },
     },
     resumeCode: '',
+    autoFitPending: false,
   }
 }
 
@@ -105,6 +106,7 @@ export function ensureResumeCode(forceNew = false) {
 export function restoreFromRecord(rec) {
   if (!rec) return
   wizardState.resumeCode = rec.code || ensureResumeCode(true)
+  wizardState.autoFitPending = false
   wizardState.company = rec.company === '未填写公司' ? '' : (rec.company || '')
   wizardState.salary = rec.salary || ''
   wizardState.selectedJob = rec.job_title || ''
