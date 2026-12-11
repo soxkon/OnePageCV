@@ -175,14 +175,14 @@
         </div>
       </div>
 
-      <!-- 步骤 4：6 大板块优化 -->
+      <!-- 步骤 4：5 大板块优化 -->
       <div v-if="wizardState.step === 4">
         <div class="hm-card">
           <div class="hm-card-hd" style="margin-bottom: 4px">
-            <span class="hm-card-title">④ 简历板块优化（共 6 板块）</span>
+            <span class="hm-card-title">④ 简历板块优化（共 5 板块）</span>
             <span class="hm-sub">采纳 / 不采纳 / 人工修改</span>
           </div>
-          <p class="hm-sub">个人信息原样取自知识库 <b>基本信息.md</b>，绝不经过 AI 改写；任意板块均可人工修改或一键优化。</p>
+          <p class="hm-sub">个人信息原样取自知识库 <b>基本信息.md</b>，绝不经过 AI 改写；教育背景置底，不含荣誉奖项。</p>
         </div>
 
         <!-- 板块 1：个人信息（只读，不经 AI） -->
@@ -223,7 +223,7 @@
           </div>
         </div>
 
-        <!-- 其余 5 大板块 -->
+        <!-- 其余 4 大正文板块（工作经历 → 核心技能 → 项目经历 → 教育背景） -->
         <div v-for="secKey in sectionKeys" :key="secKey" class="hm-card">
           <div class="hm-card-hd">
             <span class="hm-card-title">{{ wizardState.sections[secKey].title }}</span>
@@ -379,11 +379,11 @@ import {
 
 const router = useRouter()
 const stepLabels = ['上传需求', '确认岗位', '匹配补充', '板块优化']
-const sectionKeys = ['edu', 'work', 'skill', 'project', 'honor']
+const sectionKeys = ['work', 'skill', 'project', 'edu']
 
 const busy = ref(false)
 const stepError = ref('')
-const kbDocNames = ref(['技能.md', '工作经历.md', '项目.md', '教育.md', '荣誉.md'])
+const kbDocNames = ref(['工作经历.md', '技能.md', '项目.md', '教育.md'])
 
 const gapModal = reactive({
   open: false,
@@ -671,7 +671,7 @@ async function runOptimize() {
       }
     }
     wizardState.step = 4
-    showToast('已生成 6 大板块优化方案')
+    showToast('已生成 5 大板块优化方案')
   } catch (err) {
     stepError.value = err.message || '生成优化建议失败'
   } finally {

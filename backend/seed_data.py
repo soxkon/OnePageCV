@@ -16,14 +16,6 @@ OWNER_SEED_DOCS: List[Dict[str, str]] = [
         ),
     },
     {
-        "name": "教育.md",
-        "content": (
-            "# 教育背景\n"
-            "2021.09-2025.06 | 示例大学 | 计算机相关专业（本科） | GPA：3.4 / 4.0\n"
-            "主修课程：数据结构与算法、数据库原理、Python 数据分析、操作系统、计算机网络\n"
-        ),
-    },
-    {
         "name": "工作经历.md",
         "content": (
             "# 工作经历\n"
@@ -47,10 +39,11 @@ OWNER_SEED_DOCS: List[Dict[str, str]] = [
         ),
     },
     {
-        "name": "荣誉.md",
+        "name": "教育.md",
         "content": (
-            "# 荣誉奖项\n"
-            "- 请在此补充你的奖学金或竞赛获奖情况。\n"
+            "# 教育背景\n"
+            "2021.09-2025.06 | 示例大学 | 计算机相关专业（本科） | GPA：3.4 / 4.0\n"
+            "主修课程：数据结构与算法、数据库原理、Python 数据分析、操作系统、计算机网络\n"
         ),
     },
 ]
@@ -66,14 +59,6 @@ DEMO_SEED_DOCS: List[Dict[str, str]] = [
             "- 毕业院校：示例理工学院\n"
             "- 手机号码：13900008888\n"
             "- 邮箱：linzy@demo.example\n"
-        ),
-    },
-    {
-        "name": "教育.md",
-        "content": (
-            "# 教育背景\n"
-            "2021.09-2025.06 | 示例理工学院 | 应用统计学（本科） | GPA：3.5 / 4.0\n"
-            "主修课程：概率论与数理统计、应用回归分析、多元统计分析、SQL 数据库原理、Python 数据分析、时间序列预测、商业智能可视化\n"
         ),
     },
     {
@@ -104,11 +89,11 @@ DEMO_SEED_DOCS: List[Dict[str, str]] = [
         ),
     },
     {
-        "name": "荣誉.md",
+        "name": "教育.md",
         "content": (
-            "# 荣誉奖项\n"
-            "- 2025 届 示例理工学院 校级优秀毕业生\n"
-            "- 2024 年 全国大学生统计建模大赛 省级二等奖\n"
+            "# 教育背景\n"
+            "2021.09-2025.06 | 示例理工学院 | 应用统计学（本科） | GPA：3.5 / 4.0\n"
+            "主修课程：概率论与数理统计、应用回归分析、多元统计分析、SQL 数据库原理、Python 数据分析、时间序列预测、商业智能可视化\n"
         ),
     },
 ]
@@ -125,13 +110,16 @@ def _seed_role_dir(role: str, docs: List[Dict[str, str]]) -> None:
 
 def ensure_seed_data() -> None:
     """首次启动时自动初始化本人与演示双知识库目录，不覆盖已有文件。"""
+    owner_kb = DATA_DIR / "owner" / "kb"
+    owner_was_empty = not (owner_kb.exists() and any(owner_kb.glob("*.md")))
     _seed_role_dir("owner", OWNER_SEED_DOCS)
     _seed_role_dir("demo", DEMO_SEED_DOCS)
 
-    # 若 docs/个人经验描述.md 非空且 owner 下尚无个人经验补充.md，则同步一份
-    extra_src = ROOT_DIR / "docs" / "个人经验描述.md"
-    extra_dst = DATA_DIR / "owner" / "kb" / "个人经验补充.md"
-    if extra_src.exists() and not extra_dst.exists():
-        raw = extra_src.read_text(encoding="utf-8").strip()
-        if raw:
-            extra_dst.write_text("# 个人经验补充\n\n" + raw + "\n", encoding="utf-8")
+    # 仅在 owner 知识库首次初始化且 docs/个人经验描述.md 非空时同步一份备份
+    if owner_was_empty:
+        extra_src = ROOT_DIR / "docs" / "个人经验描述.md"
+        extra_dst = owner_kb / "个人经验补充.md"
+        if extra_src.exists() and not extra_dst.exists():
+            raw = extra_src.read_text(encoding="utf-8").strip()
+            if raw:
+                extra_dst.write_text("# 个人经验补充\n\n" + raw + "\n", encoding="utf-8")

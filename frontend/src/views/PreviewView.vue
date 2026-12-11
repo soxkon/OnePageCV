@@ -34,6 +34,7 @@
           </label>
         </div>
         <div class="row pv-actions">
+          <button class="btn btn-neutral btn-sm" @click="reloadFromKb">同步知识库</button>
           <button class="btn btn-neutral btn-sm" @click="router.push('/')">返回向导</button>
           <button class="btn btn-primary btn-sm" :disabled="exporting" @click="exportPdf">
             {{ exporting ? '保存中...' : '导出 PDF' }}
@@ -110,7 +111,7 @@
               </div>
             </div>
 
-            <!-- 2~6. 正文五大板块 -->
+            <!-- 2~5. 正文四大板块（工作经历 → 核心技能 → 项目经历 → 教育背景） -->
             <div
               v-for="sec in bodySectionConfigs"
               :key="sec.key"
@@ -232,11 +233,10 @@ import {
 const router = useRouter()
 
 const bodySectionConfigs = [
-  { key: 'edu', title: '教育背景' },
   { key: 'work', title: '工作经历' },
   { key: 'skill', title: '核心技能' },
   { key: 'project', title: '项目经历' },
-  { key: 'honor', title: '荣誉奖项' },
+  { key: 'edu', title: '教育背景' },
 ]
 
 const stageRef = ref(null)
@@ -570,26 +570,42 @@ async function exportPdf() {
   }
 }
 
-async function ensureBaselineIfEmpty() {
-  const hasContent = bodySectionConfigs.some((s) => Boolean(getActiveSectionText(s.key)))
-  if (wizardState.personalInfo.name && hasContent) return
+async function ensureBaselineIfEmpty(forceSync = false) {
   try {
     const data = await apiFetch('/api/wizard/baseline')
-    if (!wizardState.personalInfo.name) {
-      wizardState.personalInfo = { ...wizardState.personalInfo, ...(data.personal_info || {}) }
+    const serverInfo = data.personal_info || {}
+    const hasContent = bodySectionConfigs.some((s) => Boolean(getActiveSectionText(s.key)))
+    const personChanged =
+      Boolean(serverInfo.name) &&
+      Boolean(wizardState.personalInfo.name) &&
+      serverInfo.name !== wizardState.personalInfo.name
+
+    if (forceSync || !wizardState.personalInfo.name || personChanged) {
+      wizardState.personalInfo = { ...wizardState.personalInfo, ...serverInfo }
     }
-    if (!wizardState.photo && data.photo) {
-      wizardState.photo = data.photo
+    if ((forceSync || !wizardState.photo || personChanged) && data.photo !== undefined) {
+      wizardState.photo = data.photo || ''
     }
     for (const sec of bodySectionConfigs) {
-      if (!getActiveSectionText(sec.key) && data.raw_sections && data.raw_sections[sec.key]) {
-        wizardState.sections[sec.key].orig = data.raw_sections[sec.key]
-        wizardState.sections[sec.key].ai = data.raw_sections[sec.key]
+      const raw = (data.raw_sections && data.raw_sections[sec.key]) || ''
+      if (forceSync || personChanged || !hasContent || !getActiveSectionText(sec.key)) {
+        wizardState.sections[sec.key].orig = raw
+        wizardState.sections[sec.key].ai = raw
+        wizardState.sections[sec.key].manual = raw
+        wizardState.sections[sec.key].mode = 'ai'
       }
     }
   } catch {
     // ignore
   }
+}
+
+async function reloadFromKb() {
+  await ensureBaselineIfEmpty(true)
+  syncBodyDomFromState()
+  await nextTick()
+  autoLayoutPaper()
+  showToast('已同步最新知识库内容到预览')
 }
 
 onMounted(async () => {

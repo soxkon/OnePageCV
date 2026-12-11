@@ -10,7 +10,7 @@ from backend.llm_service import convert_raw_text_to_kb
 
 router = APIRouter(prefix="/api/kb", tags=["kb"])
 
-PREFERRED_ORDER = ["基本信息.md", "教育.md", "工作经历.md", "技能.md", "项目.md", "荣誉.md"]
+PREFERRED_ORDER = ["基本信息.md", "工作经历.md", "技能.md", "项目.md", "教育.md"]
 
 
 def _kb_dir(role: str) -> Path:

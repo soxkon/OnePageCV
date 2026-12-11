@@ -22,11 +22,10 @@ function defaultState() {
     },
     photo: '',
     sections: {
-      edu: { title: '教育背景', orig: '', ai: '', manual: '', mode: 'ai' },
       work: { title: '工作经历', orig: '', ai: '', manual: '', mode: 'ai' },
       skill: { title: '核心技能', orig: '', ai: '', manual: '', mode: 'ai' },
       project: { title: '项目经历', orig: '', ai: '', manual: '', mode: 'ai' },
-      honor: { title: '荣誉奖项', orig: '', ai: '', manual: '', mode: 'ai' },
+      edu: { title: '教育背景', orig: '', ai: '', manual: '', mode: 'ai' },
     },
     resumeCode: '',
   }

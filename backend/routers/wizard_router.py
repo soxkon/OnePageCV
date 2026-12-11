@@ -18,11 +18,10 @@ from backend.routers.kb_router import _kb_dir, _sort_key
 router = APIRouter(prefix="/api/wizard", tags=["wizard"])
 
 SECTION_DOC_MAP = {
-    "edu": ["教育.md", "教育背景.md"],
     "work": ["工作经历.md", "工作.md", "实习经历.md"],
     "skill": ["技能.md", "核心技能.md"],
     "project": ["项目.md", "项目经历.md"],
-    "honor": ["荣誉.md", "荣誉奖项.md"],
+    "edu": ["教育.md", "教育背景.md"],
 }
 
 
@@ -42,8 +41,13 @@ def _clean_md_for_section(text: str) -> str:
     lines: List[str] = []
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if not line or line.startswith("#"):
+        if not line or line.startswith("# "):
             continue
+        if line.startswith("## "):
+            line = line[3:].strip()
+        elif line.startswith("### "):
+            line = line[4:].strip()
+        line = re.sub(r"\*\*(.+?)\*\*", r"\1", line)
         if line.startswith("- "):
             line = "• " + line[2:].strip()
         lines.append(line)
@@ -152,7 +156,7 @@ class AdjustLengthReq(BaseModel):
 
 @router.get("/baseline")
 def get_baseline(role: str = Depends(get_current_role)) -> Dict[str, Any]:
-    """读取当前角色未经 AI 改写的个人信息、证件照及 5 大原始板块内容。"""
+    """读取当前角色未经 AI 改写的个人信息、证件照及 4 大正文原始板块内容。"""
     kb_docs = _read_kb_docs(role)
     return {
         "personal_info": parse_basic_info(kb_docs),
@@ -211,7 +215,7 @@ async def gap_to_kb(req: GapToKbReq, role: str = Depends(get_current_role)) -> D
 
 @router.post("/optimize")
 async def optimize_sections(req: OptimizeReq, role: str = Depends(get_current_role)) -> Dict[str, Any]:
-    """生成针对岗位的 6 大板块数据：个人信息原样读取不经 AI，其余 5 板块提供原文与 AI 建议对比。"""
+    """生成针对岗位的 5 大板块数据：个人信息原样读取不经 AI，其余 4 大正文板块提供原文与 AI 建议对比。"""
     job_title = (req.job_title or "").strip() or "通用岗位"
     kb_docs = _read_kb_docs(role)
     personal_info = parse_basic_info(kb_docs)
@@ -224,11 +228,10 @@ async def optimize_sections(req: OptimizeReq, role: str = Depends(get_current_ro
         kb_docs=kb_docs,
     )
     titles = {
-        "edu": "教育背景",
         "work": "工作经历",
         "skill": "核心技能",
         "project": "项目经历",
-        "honor": "荣誉奖项",
+        "edu": "教育背景",
     }
     sections: Dict[str, Dict[str, str]] = {}
     for k, title in titles.items():

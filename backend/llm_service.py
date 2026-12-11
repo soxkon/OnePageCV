@@ -134,7 +134,7 @@ def _clean_plain_resume_text(text: str) -> str:
 
 async def convert_raw_text_to_kb(raw_text: str, existing_docs: List[str]) -> Dict[str, str]:
     """将用户口语或长文本整理为结构化 Markdown，并推荐写入的目标知识库文档。"""
-    docs_str = "、".join(existing_docs) if existing_docs else "基本信息.md、教育.md、工作经历.md、技能.md、项目.md、荣誉.md"
+    docs_str = "、".join(existing_docs) if existing_docs else "基本信息.md、工作经历.md、技能.md、项目.md、教育.md"
     system_prompt = (
         "你是严谨的个人简历知识库整理助手。请把用户提供的一段经历、技能或个人描述整理成清晰结构化的 Markdown 条目。\n"
         "严格要求：\n"
@@ -261,7 +261,7 @@ async def convert_gap_reply_to_kb(
     existing_docs: List[str],
 ) -> Dict[str, str]:
     """将用户针对缺失项的补充回复转为待写入知识库的 Markdown 预览。"""
-    docs_str = "、".join(existing_docs) if existing_docs else "工作经历.md、技能.md、项目.md、教育.md、荣誉.md"
+    docs_str = "、".join(existing_docs) if existing_docs else "工作经历.md、技能.md、项目.md、教育.md"
     system_prompt = (
         "求职者正在补充知识库中原本缺失的一项技能或经历。请把用户的真实补充整理为适合写入知识库的规范 Markdown 条目。\n"
         "严格要求：\n"
@@ -293,7 +293,7 @@ async def optimize_resume_sections(
     raw_sections: Dict[str, str],
     kb_docs: List[Dict[str, str]],
 ) -> Dict[str, str]:
-    """基于知识库生成针对岗位的 5 大正文板块（不含个人信息），不编造且贴合一页 A4 饱满容量。"""
+    """基于知识库生成针对岗位的 4 大正文板块（不含个人信息与荣誉奖项），不编造且贴合一页 A4 饱满容量。"""
     kb_bundle = "\n\n".join([f"=== {d['name']} ===\n{d['content']}" for d in kb_docs])
     req_str = "\n".join([f"- {r}" for r in requirements]) if requirements else "（未提供具体要求）"
     skip_str = "\n".join([f"- {r}" for r in skipped_requirements]) if skipped_requirements else "无"
@@ -303,12 +303,13 @@ async def optimize_resume_sections(
         f"【招聘核心要求】\n{req_str}\n\n"
         f"【求职者明确确认“没有”的技能/经验（严禁出现在简历任何位置！）】\n{skip_str}\n\n"
         f"【求职者全部真实知识库（唯一事实来源）】\n{kb_bundle}\n\n"
-        "请为简历的 5 个正文板块生成针对性优化文案：edu（教育背景）、work（工作经历）、skill（核心技能）、project（项目经历）、honor（荣誉奖项）。\n"
+        "请为简历的 4 个正文板块生成针对性优化文案（简历展示顺序：工作经历 → 核心技能 → 项目经历 → 教育背景，不需要荣誉奖项）：\n"
+        "work（工作经历）、skill（核心技能）、project（项目经历）、edu（教育背景）。\n"
         "严格规范：\n"
         "1. 【严禁编造】所有学校、公司、时间、技术栈、项目和量化指标必须 100% 源自上方知识库，严禁杜撰不存在的经历，严禁出现“求职者确认没有”的内容，且绝不在简历正文中提及目标投递公司的名称。\n"
-        "2. 【一页 A4 饱满篇幅】在不编造的前提下，充分展开知识库中的职责背景、技术动作与成果，按与目标岗位相关性排序，使 5 个板块合起来刚好饱满铺满一页 A4（目标总字数约 650~850 字，避免过于简略留下大面积空白，也不要冗长超页）。\n"
+        "2. 【一页 A4 饱满篇幅】在不编造的前提下，挑选与目标岗位最相关的核心项目与技能充分展开职责背景、技术方案与量化成果，使 4 个板块合起来刚好饱满铺满一页 A4（目标总字数约 700~880 字，避免过于简略留下大面积空白，也不要冗长超页）。\n"
         "3. 【排版格式】每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 标题或 `**` Markdown 符号。\n"
-        '4. 只输出一个合法 JSON 对象：{"edu": "...", "work": "...", "skill": "...", "project": "...", "honor": "..."}'
+        '4. 只输出一个合法 JSON 对象：{"work": "...", "skill": "...", "project": "...", "edu": "..."}'
     )
 
     reply = await chat_completion(
@@ -320,7 +321,7 @@ async def optimize_resume_sections(
     )
     obj = extract_json_obj(reply)
     out: Dict[str, str] = {}
-    for k in ("edu", "work", "skill", "project", "honor"):
+    for k in ("work", "skill", "project", "edu"):
         val = str(obj.get(k) or raw_sections.get(k) or "").strip()
         out[k] = _clean_plain_resume_text(val)
     return out
@@ -365,7 +366,7 @@ async def adjust_resume_length(
     skipped_requirements: List[str],
     kb_docs: List[Dict[str, str]],
 ) -> Dict[str, str]:
-    """根据版面占用率对 5 大板块进行整页级精简（shorten）或基于知识库充实（expand）。"""
+    """根据版面占用率对 4 大正文板块进行整页级精简（shorten）或基于知识库充实（expand）。"""
     kb_bundle = "\n\n".join([f"=== {d['name']} ===\n{d['content']}" for d in kb_docs])
     skip_str = "\n".join([f"- {r}" for r in skipped_requirements]) if skipped_requirements else "无"
     cur_json = json.dumps(sections, ensure_ascii=False, indent=2)
@@ -373,14 +374,14 @@ async def adjust_resume_length(
     if mode == "shorten":
         target_hint = (
             f"当前简历内容已占一页 A4 约 {current_percentage}%（已超出一页容量）。"
-            "请在不丢失核心项目、技术栈、时间线与关键量化指标的前提下，整体精简工作经历、核心技能、项目经历中的冗余修饰语，合并重复表达，"
-            "使总字数缩减约 25%~35%，恰好紧凑排进一页 A4（目标 93%~97% 饱满度）。"
+            "请在不丢失核心项目、技术栈、时间线与关键量化指标的前提下，整体精简工作经历、核心技能、项目经历中的冗余修饰语，合并重复表达或聚焦与目标岗位最相关的 2~3 个核心项目，"
+            "使总字数缩减至约 720~840 字，恰好紧凑排进一页 A4（目标 93%~97% 饱满度）。"
         )
     else:
         target_hint = (
             f"当前简历内容仅占一页 A4 约 {current_percentage}%（底部留白明显）。"
             "请严格从【求职者全部真实知识库】中提取尚未充分展开的真实课程、项目细节、技术方法或职责成果，补充进对应板块，"
-            "使总字数达到约 720~850 字，从而饱满铺满一页 A4（目标 94%~98%）。严禁编造任何知识库中不存在的经历、公司或指标！"
+            "使总字数达到约 740~880 字，从而饱满铺满一页 A4（目标 94%~98%）。严禁编造任何知识库中不存在的经历、公司或指标！"
         )
 
     prompt = (
@@ -388,11 +389,11 @@ async def adjust_resume_length(
         f"调控任务：{target_hint}\n\n"
         f"【求职者明确确认“没有”的技能/经验（严禁出现在简历任何位置！）】\n{skip_str}\n\n"
         f"【求职者全部真实知识库（唯一事实来源）】\n{kb_bundle}\n\n"
-        f"【当前 5 大板块文本】\n{cur_json}\n\n"
+        f"【当前 4 大正文板块文本】\n{cur_json}\n\n"
         "严格要求：\n"
         "1. 绝不编造虚假数据或经历，绝不在正文中出现目标投递公司名。\n"
         "2. 每个板块使用纯文本多行排版，条目用 `• ` 开头，不要使用 `#` 或 `**` 等 Markdown 符号。\n"
-        '3. 只输出一个合法 JSON 对象：{"edu": "...", "work": "...", "skill": "...", "project": "...", "honor": "..."}'
+        '3. 只输出一个合法 JSON 对象：{"work": "...", "skill": "...", "project": "...", "edu": "..."}'
     )
     reply = await chat_completion(
         messages=[
@@ -403,7 +404,7 @@ async def adjust_resume_length(
     )
     obj = extract_json_obj(reply)
     out: Dict[str, str] = {}
-    for k in ("edu", "work", "skill", "project", "honor"):
+    for k in ("work", "skill", "project", "edu"):
         val = str(obj.get(k) or sections.get(k) or "").strip()
         out[k] = _clean_plain_resume_text(val)
     return out
