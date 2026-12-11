@@ -113,6 +113,13 @@
           placeholder="可修改或留空"
         />
 
+        <label class="hm-label">薪资（AI 自动识别，识别不到或被打码则为空；仅系统内记录，不印在简历上）</label>
+        <input
+          v-model="wizardState.salary"
+          class="hm-input"
+          placeholder="可修改或留空"
+        />
+
         <div v-if="wizardState.requirements.length" style="margin-top: 12px">
           <div class="hm-label">已识别的核心招聘要求（{{ wizardState.requirements.length }} 条）</div>
           <div class="diff-box" style="margin-top: 4px">
@@ -482,6 +489,7 @@ async function runAnalyze() {
       }),
     })
     wizardState.company = res.company || ''
+    wizardState.salary = res.salary || ''
     wizardState.candidateJobs = res.candidate_jobs || []
     wizardState.selectedJob = res.is_job_clear && wizardState.jobHint.trim()
       ? wizardState.jobHint.trim()

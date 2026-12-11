@@ -37,6 +37,7 @@ def _save_records(role: str, records: List[Dict[str, Any]]) -> None:
 class RecordSaveReq(BaseModel):
     code: str
     company: str = ""
+    salary: str = ""
     job_title: str
     personal_info: Dict[str, str]
     photo: str = ""
@@ -59,6 +60,7 @@ def save_record(req: RecordSaveReq, role: str = Depends(require_owner_role)) -> 
     entry = {
         "code": code,
         "company": (req.company or "").strip() or "未填写公司",
+        "salary": (req.salary or "").strip(),
         "job_title": (req.job_title or "").strip() or "数据分析工程师",
         "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "personal_info": req.personal_info,

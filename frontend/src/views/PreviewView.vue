@@ -1,6 +1,13 @@
 <template>
   <section class="hm-page">
     <div class="page-wide">
+      <!-- 投递信息（仅系统内可见，不印在简历纸面上） -->
+      <div v-if="wizardState.company || wizardState.salary" class="pv-meta no-print">
+        <span v-if="wizardState.company">🏢 {{ wizardState.company }}</span>
+        <span>{{ wizardState.selectedJob || '数据分析工程师' }}</span>
+        <span v-if="wizardState.salary">💰 {{ wizardState.salary }}</span>
+        <span class="hm-muted">（仅系统内可见）</span>
+      </div>
       <!-- 排版饱满度与双向调控状态条 -->
       <div class="pv-status" :class="layoutStatus.cls">
         <span>{{ layoutStatus.text }}</span>
@@ -547,6 +554,7 @@ async function exportPdf() {
         body: JSON.stringify({
           code,
           company,
+          salary: (wizardState.salary || '').trim(),
           job_title: job,
           personal_info: wizardState.personalInfo,
           photo: wizardState.photo || '',
@@ -580,7 +588,7 @@ async function ensureBaselineIfEmpty(forceSync = false) {
       Boolean(wizardState.personalInfo.name) &&
       serverInfo.name !== wizardState.personalInfo.name
 
-    if (forceSync || !wizardState.personalInfo.name || personChanged) {
+    if (forceSync || !wizardState.personalInfo.name || personChanged || (serverInfo.name && serverInfo.name === wizardState.personalInfo.name)) {
       wizardState.personalInfo = { ...wizardState.personalInfo, ...serverInfo }
     }
     if ((forceSync || !wizardState.photo || personChanged) && data.photo !== undefined) {

@@ -159,6 +159,14 @@ async def convert_raw_text_to_kb(raw_text: str, existing_docs: List[str]) -> Dic
     return {"target_doc": target_doc, "markdown": markdown}
 
 
+def _normalize_salary(raw: Any) -> str:
+    """清洗薪资字段：打码、面议或不含数字时一律视为未提取到。"""
+    s = str(raw or "").strip()
+    if not s or "*" in s or "面议" in s or not re.search(r"\d", s):
+        return ""
+    return s[:40]
+
+
 async def analyze_jd_images(images: List[str], job_hint: str = "") -> Dict[str, Any]:
     """调用多模态视觉大模型识别 1~3 张招聘需求图片，提取公司名、候选岗位及核心要求。"""
     user_content: List[Dict[str, Any]] = []
@@ -172,6 +180,7 @@ async def analyze_jd_images(images: List[str], job_hint: str = "") -> Dict[str, 
                 + "\n请严格仅输出一个合法 JSON 对象，格式如下：\n"
                 "{\n"
                 '  "company": "识别出的公司名，未出现则为空字符串",\n'
+                '  "salary": "图中明确写出的薪资范围原文（如 15-25K·14薪），未出现、被打码遮挡（如 **-**元）或面议则为空字符串",\n'
                 '  "is_job_clear": true或false（用户提示明确且与图片匹配时为true，否则false）,\n'
                 '  "recommended_job": "最推荐的投递岗位名称",\n'
                 '  "candidate_jobs": ["候选岗位1", "候选岗位2", "候选岗位3"],\n'
@@ -204,6 +213,7 @@ async def analyze_jd_images(images: List[str], job_hint: str = "") -> Dict[str, 
     reqs = [str(x).strip() for x in (obj.get("requirements") or []) if str(x).strip()]
     return {
         "company": str(obj.get("company") or "").strip(),
+        "salary": _normalize_salary(obj.get("salary")),
         "is_job_clear": bool(obj.get("is_job_clear")) and bool(job_hint.strip()),
         "recommended_job": rec,
         "candidate_jobs": cands[:4],

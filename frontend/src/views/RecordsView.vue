@@ -44,7 +44,7 @@
                 <b style="font-size: 14.5px">{{ rec.company || '未填写公司' }}</b>
               </div>
               <div class="hm-muted" style="margin-top: 4px">
-                {{ rec.job_title }} · {{ rec.date }}
+                {{ rec.job_title }}<template v-if="rec.salary"> · 💰 {{ rec.salary }}</template> · {{ rec.date }}
               </div>
             </div>
             <div class="row" style="flex-shrink: 0">
@@ -102,7 +102,8 @@ const filteredRecords = computed(() => {
     const code = String(r.code || '').toLowerCase()
     const comp = String(r.company || '').toLowerCase()
     const job = String(r.job_title || '').toLowerCase()
-    return code.includes(q) || comp.includes(q) || job.includes(q)
+    const sal = String(r.salary || '').toLowerCase()
+    return code.includes(q) || comp.includes(q) || job.includes(q) || sal.includes(q)
   })
 })
 

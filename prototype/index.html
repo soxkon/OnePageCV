@@ -469,6 +469,8 @@ body{
 
           <label class="hm-label">公司名称（AI 识别，仅系统内记录用，绝不印在简历上）</label>
           <input class="hm-input" id="companyInput" value="星河科技有限公司" placeholder="可修改或留空">
+        <label class="hm-label">薪资（AI 自动识别，识别不到或打码则为空；仅系统内记录）</label>
+        <input class="hm-input" id="salaryInput" value="15-25K·14薪" placeholder="可修改或留空">
 
           <div class="row between" style="margin-top:16px">
             <button class="btn btn-neutral" onclick="goStep(1)">上一步</button>
@@ -516,6 +518,7 @@ body{
   <!-- 3. 简历预览页（支持直接人工修改） -->
   <section class="page" id="p-preview">
     <div class="page-wide">
+      <div class="pv-meta" style="margin-bottom:8px;font-size:13px;color:#666">🏢 星河科技有限公司 · 数据分析工程师 · 💰 15-25K·14薪（仅系统内可见，不印在简历上）</div>
       <div class="pv-status ok" id="pvStatus">
         <span id="pvStatusText">✅ 一页 A4 已饱满排满（版面填充 96%）</span>
         <div class="row">
@@ -818,8 +821,8 @@ const INITIAL_DATA = {
       }
     },
     records: [
-      { code: 'K7Q2', company: '星河科技有限公司', job: '数据分析工程师', date: '2026-12-12' },
-      { code: 'P3M8', company: '蓝海数据智能', job: '大数据开发工程师', date: '2026-12-11' }
+      { code: 'K7Q2', company: '星河科技有限公司', job: '数据分析工程师', salary: '15-25K·14薪', date: '2026-12-12' },
+      { code: 'P3M8', company: '蓝海数据智能', job: '大数据开发工程师', salary: '', date: '2026-12-11' }
     ]
   },
   demo: {
@@ -1384,7 +1387,7 @@ function exportPdf(){
     const code = state.currentCode;
     const exists = cur().records.find(r=>r.code===code);
     if(!exists){
-      cur().records.unshift({ code, company, job: info.intent, date: '2026-12-12' });
+      cur().records.unshift({ code, company, job: info.intent, salary: ($('salaryInput') && $('salaryInput').value.trim()) || '', date: '2026-12-12' });
     }
     toast(`已记录投递编号 No.${code}，即将打开打印（文件名：${document.title}.pdf）`);
   }else{
@@ -1464,7 +1467,7 @@ function renderRecords(){
   const list = cur().records.filter(r => !q || r.code.toLowerCase().includes(q) || r.company.toLowerCase().includes(q));
   $('recList').innerHTML = list.length ? list.map(r=>`
     <div class="hm-list-item">
-      <div><b>No.${esc(r.code)}</b> · ${esc(r.company)}<div class="hm-sub">${esc(r.job)} · ${esc(r.date)}</div></div>
+      <div><b>No.${esc(r.code)}</b> · ${esc(r.company)}<div class="hm-sub">${esc(r.job)}${r.salary ? ' · ' + esc(r.salary) : ''} · ${esc(r.date)}</div></div>
       <button class="btn btn-soft btn-sm" onclick="viewRecord('${r.code}','${esc(r.job)}')">查看简历</button>
     </div>
   `).join('') : '<p class="hm-muted" style="text-align:center;padding:24px">暂无匹配的投递记录</p>';

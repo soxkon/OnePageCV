@@ -670,6 +670,20 @@ body {
 }
 
 /* 预览页工具栏与状态卡 */
+.pv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 10px 16px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+}
+
 .pv-status {
   display: flex;
   align-items: center;
@@ -1001,7 +1015,7 @@ body {
     print-color-adjust: exact;
   }
 
-  .hm-header, .hm-tabbar, .pv-status, .pv-toolbar, .pv-actions, .r-edit-pill, .hm-modal, .hm-toast {
+  .hm-header, .hm-tabbar, .pv-meta, .pv-status, .pv-toolbar, .pv-actions, .r-edit-pill, .hm-modal, .hm-toast {
     display: none !important;
   }
 

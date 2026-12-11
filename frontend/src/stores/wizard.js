@@ -7,6 +7,7 @@ function defaultState() {
     images: [],
     jobHint: '',
     company: '',
+    salary: '',
     selectedJob: '',
     candidateJobs: [],
     requirements: [],
@@ -105,6 +106,7 @@ export function restoreFromRecord(rec) {
   if (!rec) return
   wizardState.resumeCode = rec.code || ensureResumeCode(true)
   wizardState.company = rec.company === '未填写公司' ? '' : (rec.company || '')
+  wizardState.salary = rec.salary || ''
   wizardState.selectedJob = rec.job_title || ''
   if (rec.personal_info) {
     wizardState.personalInfo = { ...defaultState().personalInfo, ...rec.personal_info }
