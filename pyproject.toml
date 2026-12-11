@@ -1,6 +1,6 @@
 [project]
 name = "onepagecv"
-version = "0.1.0"
+version = "2.0.0"
 description = "OnePageCV - AI targeted one-page resume generator"
 requires-python = ">=3.12"
 dependencies = [

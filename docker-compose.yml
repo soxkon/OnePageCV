@@ -1,0 +1,10 @@
+services:
+  onepagecv:
+    build: .
+    container_name: onepagecv
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - ./.env:/app/.env:ro
+      - ./backend/data:/app/backend/data

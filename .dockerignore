@@ -1,0 +1,10 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+docs
+.env
+backend/data/owner
+frontend/node_modules
+frontend/dist
